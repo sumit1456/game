@@ -4,13 +4,7 @@ services:
     name: tempo-chess
     runtime: python
     plan: free
-    buildCommand: |
-      if [ -f engines/current ]; then
-        chmod +x engines/current
-      else
-        python install-stockfish.py
-      fi
-      echo quit | engines/current
+    buildCommand: python install-stockfish.py
     startCommand: python -u web.py
     healthCheckPath: /healthz
     envVars:

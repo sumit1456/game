@@ -17,3 +17,10 @@ tempo.sqlite3-*
 
 # Private provider keys
 .env
+
+# Downloaded locally or during the Render build
+/engines/
+
+# Local Python environments
+.venv/
+venv/
