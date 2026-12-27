@@ -1,0 +1,180 @@
+{
+  "opening": [
+    {
+      "game": {
+        "pgn": "e4 c5 Nf3 Nc6 Bb5 d6 Bxc6+ bxc6 O-O e5 c3 f5 d4 fxe4 Nxe5 dxe5 Qh5+ g6"
+      },
+      "puzzle": {
+        "id": "IWl3w",
+        "rating": 1016,
+        "themes": [
+          "short",
+          "advantage",
+          "fork",
+          "opening"
+        ],
+        "solution": [
+          "h5e5",
+          "e8f7",
+          "e5h8"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "e4 c5 d4 cxd4 Qxd4 Nc6 Qe3 g6 Nc3 Bg7 Bd2 Nf6 O-O-O O-O Nf3 Ng4 Qe2 Nb4 a3 Qa5 axb4"
+      },
+      "puzzle": {
+        "id": "ldM8y",
+        "rating": 895,
+        "themes": [
+          "mateIn2",
+          "short",
+          "queensideAttack",
+          "opening"
+        ],
+        "solution": [
+          "a5a1",
+          "c3b1",
+          "g7b2"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "e4 Nf6 e5 Nd5 Bc4 f6 Bxd5 e6 Bb3 Nc6 d4 fxe5 dxe5 Nxe5 Qh5+ Nf7 Nf3 g6 Qb5 Bg7 Nbd2 O-O O-O c6 Qe2 d5 Re1 e5 Nf1 e4 N3d2 Kh8 c3 Ne5 Bc2 Ng4 f3 Qb6+ Kh1"
+      },
+      "puzzle": {
+        "id": "OdfAm",
+        "rating": 887,
+        "themes": [
+          "short",
+          "crushing",
+          "opening",
+          "kingsideAttack"
+        ],
+        "solution": [
+          "g4f2",
+          "e2f2",
+          "b6f2"
+        ]
+      }
+    }
+  ],
+  "middlegame": [
+    {
+      "game": {
+        "pgn": "e4 c6 d4 d5 e5 Bf5 Bd3 Bxd3 Qxd3 e6 Nf3 c5 c4 dxc4 Qxc4 cxd4 Nxd4 Qa5+ Nc3 Qxe5+ Be3 Nd7 O-O Nb6 Qb3 Nf6 Rfe1 Qa5 Nxe6 fxe6 Qxe6+ Be7 Bxb6 Qxb6"
+      },
+      "puzzle": {
+        "id": "AQFjh",
+        "rating": 731,
+        "themes": [
+          "oneMove",
+          "mateIn1",
+          "middlegame"
+        ],
+        "solution": [
+          "e6e7"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "e4 e5 d4 exd4 c3 Nf6 e5 Ne4 cxd4 Nc6 Nf3 d5 Bd3 Bg4 h3 Bh5 Bxe4 dxe4 g4 Bg6 Nfd2 Qxd4 Nc3 Qxe5 O-O O-O-O Qe2 f5 g5 h6 Nc4 Qe7 gxh6 gxh6 Bf4 Rg8 Kh2 Nd4 Qe3 Nf3+ Kh1 Bf7 Qxa7 Bxc4 Rfd1 Rxd1+ Rxd1 Bd3 Nd5 Qg7 Qa8+ Kd7 Qxb7 Qg1+ Rxg1"
+      },
+      "puzzle": {
+        "id": "W1M9h",
+        "rating": 797,
+        "themes": [
+          "arabianMate",
+          "middlegame",
+          "oneMove",
+          "mateIn1"
+        ],
+        "solution": [
+          "g8g1"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "b3 d6 Bb2 Nf6 Nf3 g6 e3 Bg7 c4 Nc6 Nc3 e5 d4 Bg4 Be2 e4 Nd2 Bxe2 Qxe2 Nd7 Ncxe4 Nb4 Nf3 c5 dxc5 Bxb2 Qxb2"
+      },
+      "puzzle": {
+        "id": "QMaH6",
+        "rating": 766,
+        "themes": [
+          "middlegame",
+          "short",
+          "advantage",
+          "fork"
+        ],
+        "solution": [
+          "b4d3",
+          "e1e2",
+          "d3b2"
+        ]
+      }
+    }
+  ],
+  "endgame": [
+    {
+      "game": {
+        "pgn": "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Bg5 Nxe4 Be3 a6 Bd3 Nc5 O-O Nxd3 cxd3 e6 Nc3 Be7 Rc1 O-O Qf3 d5 Qg3 Bf6 f4 Nc6 Nxc6 bxc6 d4 Qb6 Na4 Qb4 b3 Bxd4 Bxd4 Qxd4+ Kh1 f5 Rxc6 Bd7 Rc7 Bxa4 bxa4 Rf6"
+      },
+      "puzzle": {
+        "id": "Qqe0y",
+        "rating": 790,
+        "themes": [
+          "oneMove",
+          "mateIn1",
+          "endgame"
+        ],
+        "solution": [
+          "g3g7"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "d4 Nf6 c4 e6 Nc3 Bb4 Bg5 O-O Nf3 d6 e3 Nbd7 Bd3 Re8 O-O Bxc3 bxc3 e5 Bc2 Qe7 Nd2 Qe6 a4 Qg4 Bxf6 Qxd1 Bxd1 Nxf6 Bf3 c6 Rfb1 e4 Be2 Re7 h3 h5 Nf1 Bf5 Ng3 Bg6 a5 a6 Rb2 Rc8 Rab1 Rcc7 d5 c5 Rb6 Rcd7 R1b2 h4 Nf1 Bh5 Bxh5 Nxh5 Nd2 f5 Kf1 Nf6 Ke2 Nh7 g3 hxg3 fxg3 Ng5 h4 Nf7 Kf2 Ne5 Kg2 g6 Rb1 Kf8 Kh3 Ng4 Nf1 Rh7 Re1 Ke8 Nh2 Ne5 Re2 Nxc4 Rb1 Nxa5 g4 Nc4 gxf5 gxf5 Rf1 Rdf7 Rf4 b5 Nf1 a5 Rg2 Kf8 Re2 a4 Ng3 a3 Nxf5 b4 cxb4 cxb4 Rc2 Nxe3"
+      },
+      "puzzle": {
+        "id": "6w5zg",
+        "rating": 710,
+        "themes": [
+          "endgame",
+          "master",
+          "oneMove",
+          "mateIn1"
+        ],
+        "solution": [
+          "c2c8"
+        ]
+      }
+    },
+    {
+      "game": {
+        "pgn": "c4 e5 g3 Nf6 Bg2 Nc6 e3 Bc5 Ne2 O-O O-O d6 Nbc3 Be6 b3 a6 a4 Qd7 Ba3 Ba7 h4 Bh3 d4 exd4 exd4 Rfe8 d5 Ne5 b4 Nxc4 Qd3 Nxa3 Rxa3 Re7 Nf4 Bxg2 Nxg2 Rae8 b5 axb5 Qxb5 Qxb5 axb5 Bc5 Raa1 Bd4 Rac1 Bxc3 Rxc3 Nxd5 Rd3 Re5 Rfd1 Nb6 Rc3 R8e7 Rdc1 Nd5 Ra3 Nb4 Rxc7 Rxc7"
+      },
+      "puzzle": {
+        "id": "xAYTg",
+        "rating": 945,
+        "themes": [
+          "endgame",
+          "long",
+          "mateIn3",
+          "backRankMate"
+        ],
+        "solution": [
+          "a3a8",
+          "c7c8",
+          "a8c8",
+          "e5e8",
+          "c8e8"
+        ]
+      }
+    }
+  ]
+}

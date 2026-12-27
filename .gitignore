@@ -1,0 +1,19 @@
+.tempo.json
+.reply.json
+.tempo.tmp
+.reply.tmp
+__pycache__/
+
+.web-game.json
+.web-game.tmp
+.web-reply.json
+.web-reply.tmp
+
+.tempo-drills.json
+.tempo-drills.tmp
+
+tempo.sqlite3
+tempo.sqlite3-*
+
+# Private provider keys
+.env

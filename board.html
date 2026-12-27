@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tempo · Chess practice</title>
+<script>
+const themeMedia=window.matchMedia('(prefers-color-scheme:dark)')
+function syncTheme(){
+ const choice=localStorage.getItem('tempo.theme')||'system'
+ document.documentElement.dataset.theme=choice==='system'?(themeMedia.matches?'dark':'light'):choice
+}
+syncTheme()
+themeMedia.addEventListener('change',syncTheme)
+document.addEventListener('DOMContentLoaded',()=>{
+ const menu=document.getElementById('theme')
+ menu.value=localStorage.getItem('tempo.theme')||'system'
+ menu.onchange=()=>{localStorage.setItem('tempo.theme',menu.value);syncTheme()}
+})
+</script>
+<link rel="stylesheet" href="/notices.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#183c34;font:15px system-ui,sans-serif}
+main{width:min(96%,1020px,calc(100dvh + 180px));margin:0 auto;padding:18px 0}
+header,.row,.player{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font:700 32px Georgia;margin:0;letter-spacing:-1px}h1 span,.avatar{background:#184c3e;color:#fffbe9;border-radius:12px;display:inline-grid;place-items:center;width:42px;height:42px;font:30px 'DejaVu Sans';vertical-align:middle;margin-right:8px}
+section{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:30px;margin-top:16px}
+button,select{font:600 14px system-ui;cursor:pointer;padding:12px 16px;color:inherit;border:1px solid #d9e0d8;background:#fffefa;border-radius:12px}
+button:hover{background:#e2eee6}button:disabled{opacity:.5;cursor:default}
+#new{background:#174c3d;color:white}select{width:100%;margin:9px 0}
+.player{justify-content:flex-start;height:48px;font-weight:650}.avatar{background:#243c37;width:32px;height:32px;font-size:22px;border-radius:9px;margin:0}.white{background:white;color:#193832;border:1px solid #ddd}
+.player small{margin-left:auto;color:#63786f;font-weight:500}
+#board{container-type:inline-size;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:12px;touch-action:none;user-select:none;box-shadow:0 6px 18px #21382b14}
+.sq{padding:0;position:relative;display:grid;place-items:center;background:#f0e8d2;border:none;border-radius:0;color:#507666}
+.sq.dark{background:#779c89;color:#f5f0df}.sq:hover{box-shadow:inset 0 0 0 3px #36544955;background-color:#b2cba4}
+.sq.last{background:#eede96}.sq.dark.last{background:#c1c569}.sq.tip{background:#97cbe2}.sq.sel{background:#ecbb6a}.sq.check{background:#ee927e}
+.sq b,.ghost{position:absolute;inset:0;display:grid;place-items:center;font:10.3cqw/1 'DejaVu Sans',serif;color:#192f2c;pointer-events:none}
+.sq b.light,.ghost.light{color:#fffdf2;-webkit-text-stroke:.24cqw #1b322f;paint-order:stroke fill;text-shadow:0 2px 1px #19342f55}
+.sq i,.sq em{font:700 1.95cqw system-ui;position:absolute;left:5%;top:2%}.sq em{inset:auto 6% 1% auto}
+.sq.legal:after{content:'';width:31%;aspect-ratio:1;background:#153d3266;border-radius:50%;position:absolute}
+.sq.capture:after{width:85%;background:none;border:.8cqw solid #153d3266}
+aside{display:flex;flex-direction:column;gap:15px;min-width:0;padding-top:10px}
+label,h3{font:bold 11px system-ui;letter-spacing:1.65px;text-transform:uppercase;color:#517166;margin:0}
+h2{margin:0;font:700 28px Georgia}small{font-size:12px;color:#526961}
+article{background:#e0ecdf;padding:18px;border-radius:16px;line-height:1.52}
+article p{margin:9px 0 0}.row button{flex:1}
+#moves{overflow:auto;max-height:23vh;min-height:54px;background:#fffefa;border:1px solid #e5e6dc;border-radius:12px;padding:10px;font:15px monospace}
+#moves div{display:grid;grid-template-columns:20% 40% 40%;padding:6px 9px}#moves div:nth-child(even){background:#f3f5ef}#moves span{color:#71877d}
+dialog{border:none;border-radius:16px;padding:22px;color:inherit}dialog::backdrop{background:#1236}
+@media(max-width:770px){main{max-width:580px;padding:12px 4px}section{display:flex;flex-direction:column;gap:4px;margin-top:5px}aside{gap:10px;padding:0}h1{font-size:26px}h2{font-size:23px}.player{height:40px}article{padding:12px}select{padding:9px;margin:4px 0}#moves{max-height:160px}}
+.toggle{display:flex;align-items:center;gap:9px;cursor:pointer;color:#183c34;font:600 14px system-ui;letter-spacing:normal;text-transform:none}
+.toggle input{accent-color:#174c3d;width:18px;height:18px;margin:0;cursor:pointer}
+[hidden]{display:none!important}
+.arena{position:relative;isolation:isolate}
+#arrows{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.sq b,.sq i,.sq em{pointer-events:none}
+.sq:has(b.light){cursor:grab}.sq.drop{box-shadow:inset 0 0 0 5px #12694e}
+.sq.legal:after{pointer-events:none}
+#coach{font-size:14px;padding:14px}
+#coach h4{margin:0 0 6px;font:700 19px Georgia}
+#coach summary{font-weight:650;cursor:pointer;margin:8px 0}
+#coach button{padding:7px 10px;font-size:13px}
+#coach .row{gap:5px;margin-top:8px}
+#coach button.active,#try.active{background:#205b4f;color:white}
+#choices,#line{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#line button{color:#135b50;background:#fff9}
+#line button:nth-child(even){color:#a13e22}
+#line button.active{background:#205b4f;color:white}
+#why{min-height:40px}
+#arrowsTitle{color:#266556;font-size:12px;font-weight:600}
+#arrowsTitle span{color:#a13e22}
+#play{width:100%;margin-top:8px;background:#194a40;color:white}
+#pace{width:auto;padding:6px;font-size:12px;margin:0}
+aside{gap:11px}
+@media(min-width:771px){section>div:first-child{position:sticky;top:8px;align-self:start}}
+@media(max-width:770px){article{order:1}#moves,aside>h3{order:2}}
+#reviewPanel{background:#173f36;color:#fffbef;padding:15px;border-radius:14px;line-height:1.45}
+#reviewPanel h3{color:#bce3c9}
+#reviewPanel button{color:#183c34;padding:8px;font-size:13px}
+#reviewPanel p{margin:8px 0}
+#reviewPanel .row{flex-wrap:wrap}
+#watch,#compare{width:100%;padding:10px}
+#focus{padding:9px 0;border-top:1px solid #bfd5c6}
+#moves .reviewable{cursor:pointer;color:#136b57;text-decoration:underline dotted;text-underline-offset:3px}
+#reviewPanel[hidden]{display:none}
+#reviewPanel:not([hidden])~*{display:none}
+body.replaying aside>*:not(#reviewPanel):not(#turn){display:none}
+body.replaying #board{pointer-events:none}
+body.replaying .player{opacity:.65}
+#watch{margin:6px 0}
+
+:root{color-scheme:light;--paper:#f0f3f2;--card:#fff;--surface:#f4f7f6;--line:#d7e1dd;--text:#172f2b;--muted:#506963;--accent:#116651;--warm:#9c431b;--tint:#e1f2ea;--button:#165e4d;--on:#fff;--lightSq:#eee9d7;--darkSq:#71998a;--lit:#f5dd85;--shade:#cbb956;--shadow:0 5px 18px #123e3107}
+:root[data-theme=dark]{color-scheme:dark;--paper:#111817;--card:#1b2624;--surface:#24322f;--line:#344944;--text:#e6efeb;--muted:#acc4bd;--accent:#8be0bd;--warm:#ffb18b;--tint:#213e35;--button:#8addb8;--on:#102a21;--lightSq:#b3c4ba;--darkSq:#54786f;--lit:#cfb974;--shade:#9f8847;--shadow:0 6px 20px #0001}
+body{background:var(--paper);color:var(--text)}
+button,select,textarea,dialog{background:var(--surface);border-color:var(--line);color:var(--text)}
+button:hover,select:hover{background:var(--tint)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+small,.muted,label,h3,.player small{color:var(--muted)}
+button.active,.primary,#new,#play,#try.active,#coach button.active,#line button.active{background:var(--button);color:var(--on);border-color:transparent}
+.primary:hover,#new:hover,#play:hover{filter:brightness(1.09);background:var(--button)}
+#theme{width:auto;font-size:14px;margin:0;padding:9px 11px;cursor:pointer;border-radius:10px}
+#board .sq{background:var(--lightSq);color:#2c5148}
+#board .sq.dark{background:var(--darkSq);color:#fffef1}
+#board .sq.last{background:var(--lit)}
+#board .sq.last.dark{background:var(--shade)}
+#board .sq.sel{background:#efb666}
+#board .sq.check{background:#e88877}
+#board .sq b,.ghost{color:#11211f;filter:drop-shadow(0 1px 0 #fff6)}
+#board .sq b.light,#board .sq b.white,.ghost.light{color:#fffdf0;filter:drop-shadow(0 2px 1px #10241e44)}
+#board .sq.legal:after{background:#0a392a80}
+#board .sq.capture:after{background:none;border-color:#103a30aa}
+input,progress{accent-color:var(--accent)}
+
+main{padding:0 clamp(14px,2vw,44px) 14px;width:100%;max-width:2300px;--gap:clamp(12px,1.45vw,30px);--height:max(540px,calc(100dvh - 106px))}
+header{height:76px;border-bottom:1px solid var(--line)}
+header a{text-decoration:none;padding:10px}
+header a:hover{color:var(--accent)!important}
+header h1 span{background:var(--button);color:var(--on)}
+section{display:grid;grid-template-areas:"controls board guide";grid-template-columns:minmax(225px,.85fr) minmax(0,min(52vw,calc(var(--height) - 120px))) minmax(305px,1.12fr);gap:var(--gap);margin-top:14px;align-items:start}
+section>.game{grid-area:board;position:static;align-self:start;min-width:0}
+.game>small{display:block;text-align:center;line-height:22px}
+.controls{grid-area:controls}
+.guide{grid-area:guide}
+aside{padding:clamp(13px,1.3vw,24px);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px;gap:15px;min-width:0;max-height:none;height:var(--height);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+aside>*{flex-shrink:0}
+h2{font-size:clamp(22px,1.75vw,32px)}
+#turn{line-height:1.12}
+#turn:before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);vertical-align:middle;margin-right:9px}
+#pace{padding:8px;font-size:14px}
+#level{padding:11px;max-width:100%}
+#detail{display:block;line-height:1.5}
+.history{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;min-height:120px;flex:1}
+#moves{flex:1;min-height:0;max-height:none;border:0;padding:0;background:none;border-radius:0;font:15px/1.65 ui-monospace,monospace}
+#moves div,.columns{display:grid;grid-template-columns:20% 40% 40%;padding:6px 8px;border-radius:7px}
+.columns{font-size:12px;font-weight:650;color:var(--muted);margin:6px 0}
+#moves span{color:var(--muted)}
+#moves div:nth-child(even){background:var(--surface)}
+#moves div:last-child{background:var(--tint)}
+#moves .reviewable,#line button,#arrowsTitle{color:var(--accent)}
+#moves b{overflow-wrap:anywhere}
+.guideTitle{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.toggle{color:var(--text);font-size:13px}
+.toggle input{accent-color:var(--accent)}
+#coach,#quiet,#reviewPanel{padding:0;background:transparent;color:var(--text);font-size:clamp(14px, .95vw,17px);line-height:1.52}
+#coach>h3{display:none}
+#coach h4{font-size:22px}
+#coach details,#quiet{border-top:1px solid var(--line);padding:9px 0}
+#quiet{padding-top:20px;line-height:1.65}
+#coach #intent{border:0;border-radius:12px;background:var(--tint);margin:13px 0;padding:10px 14px}
+#coach #intent summary{margin:0;color:var(--accent)}
+#recent{margin-top:9px;font:600 14px ui-monospace,monospace}
+#evidence{color:var(--muted);font-size:.91em}
+#choices,#line{gap:6px}
+#coach button{font-size:14px;padding:8px 10px}
+#line button{background:var(--surface)}
+#line button:nth-child(even),#arrowsTitle span{color:var(--warm)}
+#line button.active{color:var(--on)}
+#focus{border-color:var(--line)}
+#reviewPanel h3{color:var(--accent)}
+#reviewPanel button{color:var(--text)}
+body.replaying .controls>*{display:block!important}
+body.replaying .controls>.history{display:flex!important}
+body.replaying .controls>.row{display:flex!important}
+body.replaying .controls{pointer-events:none;opacity:.75}
+@media(min-width:1051px) and (max-height:730px){header{height:60px}main{--height:max(510px,calc(100dvh - 84px))}section{margin-top:10px}.player{height:40px}.game>small{font-size:11px}aside{gap:10px}}
+@media(max-width:1050px){
+ section{grid-template-areas:"board guide" "controls guide";grid-template-columns:minmax(0,1fr) minmax(286px,35%);gap:14px}
+ .guide{position:sticky;top:8px;height:var(--height)}
+ .controls{height:auto;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .controls>h3,.controls>h2,.history{grid-column:1/-1}
+ .history{height:225px}
+ .controls>div:has(#level){grid-column:1/-1}
+}
+@media(max-width:770px){
+ main{padding:0 10px 20px}header{height:62px}header h1{font-size:22px}header h1 span{width:32px;height:32px;font-size:23px;margin-right:5px}
+ header,header .row{gap:5px}header a,#theme,#new{font-size:12px;padding:8px 6px}
+ section{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+ section>.game,.guide,.controls{width:100%;position:static;height:auto}
+ .game>small{font-size:11px}.player{height:38px}
+ .guide{order:2}.controls{order:3}.controls>h3{display:none}
+ .controls>h2,.controls>h3{order:0}
+ .game{order:1}
+ .guideTitle h2{font-size:21px}
+ #quiet{display:none}
+}
+@media(max-width:410px){header h1{font-size:0}header h1 span{font-size:24px}#pace{padding:5px;font-size:12px}.controls .row{flex-wrap:wrap}}
+
+#mode{width:auto;margin:0;padding:9px}
+#boardSize{min-width:70px;width:57%;cursor:ew-resize}
+#resize{position:absolute;left:100%;width:var(--gap);top:0;bottom:0;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+#resize:after{content:'';height:58px;width:5px;background:var(--muted);opacity:.55;border-radius:8px}
+#resize:hover:after,#resize:focus:after{background:var(--accent);opacity:1}
+#training{line-height:1.45}
+#lightRow{font-size:14px;font-weight:650;display:flex;gap:10px;align-items:center}
+#dot{background:var(--line);height:12px;width:12px;border-radius:50%;box-shadow:inset 0 0 0 1px #85764045;flex-shrink:0}
+#dot.on{background:#ffce32;box-shadow:0 0 0 4px #efb51538,inset 0 0 0 1px #99670070}
+#training h3{margin:12px 0 5px}
+#training p,#bothSides p{margin:0}
+#aim{background:var(--tint);border-radius:12px;padding:12px;margin-top:12px}
+#aim h3{color:var(--accent);margin-top:0}
+#trapCard,#signalCards div{border-left:3px solid #e9b320;padding:4px 0 4px 10px;margin-top:12px}
+#trapCard button,#signalCards button{padding:6px 10px;margin-top:6px}
+#bothSides strong{display:block;color:var(--accent);margin-top:9px}
+#bothSides strong:nth-of-type(2){color:var(--warm)}
+#bothSides small{display:block;margin:8px 0}
+@media(min-width:1051px){section{grid-template-columns:clamp(222px,20%,355px) var(--sideSize,min(49%,calc(var(--height) - 120px))) minmax(0,1fr)}}
+@media(min-width:771px) and (max-width:1050px){section{grid-template-columns:var(--sideSize,58%) minmax(0,1fr)}}
+@media(max-width:770px){#resize{display:none}.arena{width:var(--sideSize,100%);margin:auto}.sizeRow{grid-column:1/-1}}
+
+#generator{background:var(--tint);padding:12px;border-radius:12px}
+#generator select{margin:6px 0;font-size:14px;padding:9px}
+#generator button{padding:9px;font-size:13px;min-width:0}
+#generator .row{gap:6px;flex-wrap:wrap}
+#generator p{margin:6px 0;line-height:1.45;font-size:13px}
+#generator small{display:block;margin:6px 0;overflow-wrap:anywhere}
+#generator summary{cursor:pointer;font-weight:650;font-size:13px}
+#generate{background:var(--button);color:var(--on);flex:1 1 90px}
+#seedTitle{display:block;color:var(--accent);font-size:15px}
+#resume{width:100%;margin-top:6px}
+#generator button:hover{filter:brightness(.94)}
+@media(max-width:1050px){#generator{grid-column:1/-1}}
+@media(max-width:770px){#generator{order:-1}}
+#gameActions{display:flex;gap:8px;grid-column:1/-1}
+#reviewGame,#guidedGame{color:var(--accent);font-weight:650;grid-column:1/-1}
+#gameActions button{flex:1;padding:10px 5px}
+#resign,#confirmResign{color:#b63833}
+#confirmResign{background:#a72f2a;color:white}
+#pgnText{display:block;width:100%;min-height:200px;margin:12px 0;padding:12px;resize:vertical}
+#pgnDialog{width:min(90vw,560px)}
+#resignDialog{max-width:min(90vw,380px)}
+#resignDialog p{line-height:1.5}
+#copyStatus{color:var(--accent)}
+@media(prefers-color-scheme:dark){#resign{color:#ee8d85}}
+:root[data-theme="dark"] #resign{color:#ffaaa3}
+:root[data-theme="light"] #resign{color:#a72f2a}
+#puzzleLink,#gameLink{font-weight:650;color:var(--accent)}
+.puzzlePage .controls,.puzzlePage .guide,.puzzlePage #new,.puzzlePage #puzzleLink,.puzzlePage #analyzeLink,.puzzlePage #resize{display:none}
+.puzzlePage section{grid-template-areas:"board puzzle";grid-template-columns:var(--sideSize) minmax(240px,450px);justify-content:center}
+#puzzlePanel{grid-area:puzzle;gap:14px}
+#puzzlePanel select{padding:10px;margin:5px 0 0}
+#puzzlePanel label{display:block}
+#puzzlePanel .row{flex-wrap:wrap}
+#puzzlePanel .row button{flex:1;padding:11px 7px}
+#puzzlePanel p{line-height:1.5;margin:4px 0}
+#puzzleNext{background:var(--button);color:var(--on)}
+#puzzleStatus{background:var(--tint);padding:15px;border-radius:14px}
+#puzzlePath{font-weight:650;line-height:1.65;overflow-wrap:anywhere}
+#puzzleSourceNote{color:var(--muted);font-size:13px}
+@media(max-width:770px){#puzzlePanel{order:2}header .row{flex-wrap:wrap}}
+
+#studyLink,.studyBox a{color:var(--accent);font-weight:650}
+.studyBox{gap:12px;line-height:1.45;overflow-wrap:anywhere}
+.studyBox .row{flex-wrap:wrap;gap:6px}
+.studyBox button,.studyBox select,.studyBox input{width:100%;padding:10px;min-width:0;margin:3px 0}
+.studyBox input{color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.studyBox .row button{flex:1 1 auto;width:auto}
+.studyBox label{display:block;min-width:0}
+.studyBox article,#watchLines p{background:var(--tint);padding:13px;border-radius:12px}
+.studyBox p{margin:8px 0}
+.studyBox small{display:block}
+.studyBox summary{cursor:pointer;font-weight:650}
+#revealStudy,#reviewMine,#explainAI,#fetchPlayer,#saveOne{background:var(--button);color:var(--on)}
+#studyStatus{color:var(--warm)}
+#aiText{white-space:pre-line}
+@media(max-width:1050px){#collection{display:flex;height:auto}}
+@media(max-width:770px){header{height:auto;min-height:65px}header .row{gap:4px}header a{padding:4px}#collection{order:2}#studyGuide{order:3}}
+@media(max-width:850px){header{height:auto;min-height:62px;padding:6px 0}header .row{flex-wrap:wrap;justify-content:flex-end}}
+
+#topicSearch{grid-column:1/-1}
+#topicResults{max-height:42vh;overflow:auto;scrollbar-gutter:stable}
+#topicResults strong{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+#topicResults button{text-align:left;line-height:1.3;font-size:14px}
+#topicResults button:hover{border-color:var(--accent)}
+#topicSearch input:focus{outline:2px solid var(--accent)}
+#studyTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;background:var(--tint);border-radius:12px}
+#studyTabs button{padding:9px 3px;margin:0;border:0}
+#calculationTab{grid-column:1/-1}
+#calculationPanel{display:grid;gap:12px;grid-column:1/-1}
+#calculationPanel article{display:grid;gap:6px}
+#candidateLines{white-space:pre-line;font-variant-numeric:tabular-nums}
+#lessonAnswer{white-space:pre-wrap}
+#studyTabs button.active,#academyNext,#checkLine,#newCalculation{background:var(--button);color:var(--on)}
+#curriculum,#lessonGuide,#archiveControls,#archiveGuide{display:flex;flex-direction:column;gap:12px}
+#curriculum progress{width:100%;height:7px;accent-color:var(--accent)}
+#syllabus details{border-top:1px solid var(--line);padding:10px 0}
+#syllabus summary{font-size:14px}
+#syllabus button,#recommendations button{text-align:left;font-weight:500;line-height:1.4}
+#syllabus button.active{color:var(--accent);background:var(--tint);border-color:var(--accent);font-weight:700}
+#lessonGuide h2{font-size:clamp(21px,1.7vw,28px)}
+#lessonGuide p{margin:0}
+#lessonGuide .row{justify-content:flex-start}
+#lessonGuide #academyFeedback{border-left:3px solid var(--accent);padding:8px 12px;background:var(--tint)}
+#lessonGuide .toggle input{width:18px;padding:0}
+#lessonGuide .toggle{display:flex;margin-bottom:8px}
+#lessonGuide a{color:var(--accent)}
+#lessonGuide .toggle{color:var(--text)}
+#lessonGuide small{line-height:1.5}
+#academyPath{font-variant-numeric:tabular-nums}
+@media(max-width:1050px){#studyTabs,#curriculum,#archiveControls{grid-column:1/-1}}
+@media(max-width:770px){body.learning #studyGuide{order:2}body.learning #collection{order:3}}
+</style>
+<main>
+<header><h1><span>♞</span>Tempo</h1><div class="row"><select id="theme" aria-label="Color theme"><option value="system">◐ System</option><option value="light">☀ Light</option><option value="dark">☾ Dark</option></select><a href="/user" style="color:inherit;font-weight:650">User</a><a href="/roadmap" style="color:inherit;font-weight:650">Roadmap</a><a href="/study" id="studyLink">Study</a><a href="/puzzles" id="puzzleLink">Puzzles</a><a id="analyzeLink" href="/analyze" style="color:inherit;font-weight:650">Analyze</a><button id="new">＋ New game</button></div></header>
+<section><div class="game">
+<div class="player"><span id="oppIcon" class="avatar">♞</span><strong id="opponent">Stockfish</strong><small id="rating"></small></div>
+<div class="arena"><div id="board" aria-label="Chessboard"></div><svg id="arrows" viewBox="0 0 800 800" aria-hidden="true"></svg><div id="resize" role="separator" aria-label="Resize board and coach" aria-orientation="vertical" title="Drag to resize · Double-click to reset" tabindex="0"></div></div>
+<div class="player"><span id="myIcon" class="avatar white">♙</span>You <small id="mySide">White</small></div><small>Drag to move · Right-drag to draw arrows · Click to clear</small>
+</div>
+<aside class="controls"><h3>Practice</h3>
+<h2 id="turn" aria-live="polite">Connecting…</h2>
+<button id="manualReply" hidden>Play Stockfish reply</button>
+<label class="toggle"><input type="checkbox" id="autoReply" autocomplete="off"> Automatic Stockfish replies</label>
+<div id="gameActions"><button id="resign" disabled>Resign</button><button id="copyPgn" disabled>Copy PGN</button></div>
+<small id="autoSave" role="status" hidden></small>
+<small id="copyStatus" role="status" hidden></small>
+<a id="reviewGame" href="/analyze#game" hidden>Analyze current game →</a>
+<a id="guidedGame" href="/analyze#game-review" hidden>Game Review →</a>
+<div id="generator">
+<label for="stage">Position generator</label>
+<select id="stage"><option>Opening</option><option>Middlegame</option><option>Endgame</option></select>
+<select id="topic" aria-label="Practice topic"><option value="">Random topic</option></select>
+<div class="row"><button id="generate">Generate</button><button id="retry" hidden>Retry</button></div>
+<button id="resume" hidden>Resume</button>
+<p id="genMessage" role="status">Your regular game stays saved.</p>
+<div id="seed" hidden><strong id="seedTitle"></strong><p id="goalText"></p>
+<details id="path" hidden><summary>How we got here</summary><small id="pathText"></small></details></div>
+</div>
+<div><label for="side">Play as</label>
+<select id="side"><option value="w">♙ White</option><option value="b">♟ Black</option></select>
+<small>Switching keeps the position. Stockfish plays the other side.</small></div>
+<div><label for="opponentStyle">Opponent style</label>
+<select id="opponentStyle"><option value="normal">Standard Stockfish</option><option>Tal</option><option>Carlsen</option><option>Sindarov</option><option>Karpov</option><option>Capablanca</option></select>
+<small>Inspired by master games. Strength follows the difficulty setting.</small></div>
+<div><label for="level">Opponent difficulty</label>
+<select id="level">
+<option value="500">Warm-up · ~500</option>
+<option value="700" selected>Practice · ~700</option>
+<option value="900">Challenge · ~900</option>
+<option value="1100">Advanced · ~1100</option>
+<option value="1320">Stockfish · 1320</option>
+<option value="1600">Stockfish · 1600</option>
+<option value="2000">Stockfish · 2000</option>
+<option value="chat">Play with ChatGPT</option>
+</select><small id="detail"></small></div>
+
+<div class="row"><label for="pace">Move speed</label><select id="pace"><option value="250">Quick</option><option value="640" selected>Steady</option><option value="1050">Slow</option></select></div>
+<div class="row sizeRow"><label for="boardSize">Board size</label><input type="range" id="boardSize" min="0" max="100" value="50"></div>
+<label class="toggle"><input type="checkbox" id="draw" checked> Show arrows</label>
+<button id="undo">↶ &nbsp; Undo move</button>
+<div class="history"><h3>Move history</h3><div class="columns"><span>#</span><span>White</span><span>Black</span></div><div id="moves"></div></div>
+</aside><aside class="guide">
+<div class="guideTitle"><h2>Coach</h2><select id="mode" aria-label="Coaching mode"><option value="off">Off</option><option value="semi">Semi Coach</option><option value="full">Full Coach</option></select></div>
+<div id="training" hidden>
+<div id="lightRow" role="status"><span id="dot"></span><span id="alertText"></span></div>
+<div id="brief" hidden><h3>Opponent’s idea</h3><p id="cue"></p></div>
+<div id="aim"><h3 id="planHeading">Long-term plan</h3><p id="goal"></p></div>
+<button id="showTraps" aria-expanded="false" aria-controls="trapCard" hidden>Show traps</button>
+<div id="trapCard" role="status" hidden></div>
+<div id="signalCards"></div>
+</div>
+<div id="quiet"><h3>Board controls</h3><p>Drag a piece or click two squares to move.</p><p>Right-drag to draw a calculation arrow. Click the board to clear it.</p><p>Enable coaching to compare lines and explore your opponent’s plans.</p></div>
+<div class="row" id="guideActions"><button id="hint" hidden>Calculate</button><button id="try" hidden>Try move</button></div>
+<button hidden id="compare">Compare my recent moves</button>
+<div id="reviewPanel" hidden>
+<h3 id="reviewTitle"></h3><p id="summary"></p>
+<strong id="sequence"></strong><p id="comment"></p>
+<div class="row"><button id="pause">Pause</button><button id="return">Return to game</button></div>
+</div>
+<article id="coach" hidden>
+<h3>✦ &nbsp; Coach</h3>
+<p id="note" aria-live="polite"></p>
+<div id="lesson" hidden>
+<h4 id="opening"></h4>
+<div id="arrowsTitle">Green · You &nbsp; <span>Orange · Opponent</span></div>
+<p id="lastIdea"></p>
+<details id="intent" open hidden><summary>Opponent’s possible plan</summary>
+<div id="recent"></div><p id="pressure"></p><p id="planGuess"></p><p id="evidence"></p></details><div id="choices"></div>
+<p id="verdict"></p><p id="why"></p>
+<div id="line"></div>
+<button id="watch">▶ Watch line against best defense</button>
+<h3 id="phase"></h3><div id="focus"></div>
+<div class="row"><button id="back">←</button><button id="home">Live board</button><button id="forward">→</button></div>
+<button id="play">Play move</button>
+<details open><summary id="phaseTopic">King safety & pawn breaks</summary><div id="wings"></div></details>
+<details id="book" open><summary>Opening plan & traps</summary><div id="plan"></div><div id="milestones"></div><p id="trap"></p><div id="bothSides" hidden><small>Opening examples · check the current position before trying these.</small><strong>White’s opportunity</strong><p id="whiteIdea"></p><strong>Black’s counterplay</strong><p id="blackIdea"></p></div></details>
+</div></article>
+
+</aside>
+<aside class="controls studyBox" hidden id="collection">
+<div id="topicSearch">
+<label for="studyQuery">Search Study</label>
+<input type="search" id="studyQuery" placeholder="Pawn pushes, forks, Sicilian…" autocomplete="off" maxlength="100" aria-controls="topicResults">
+<small id="topicHint" role="status">Find lessons, game positions and puzzles.</small>
+<div id="topicResults" hidden></div>
+</div>
+<div id="studyTabs"><button id="academyTab">Learn</button><button id="gamesTab">Game study</button><button id="calculationTab">Calculation training</button></div>
+<div id="calculationPanel" hidden>
+<h3>Calculation training</h3>
+<label>Source<select id="drillSource"><option value="stockfish">Stockfish · offline</option><option value="lichess">Lichess · live</option><option value="saved">Saved puzzles</option><option value="session">This session</option></select></label>
+<label>Exercise<select id="drillTheme"></select></label>
+<label id="drillDepthLabel">Line length<select id="drillDepth"><option value="auto">Adaptive</option><option value="3">3 half-moves</option><option value="5">5 half-moves</option><option value="7">7 half-moves</option><option value="9">9 half-moves</option></select></label>
+<label id="drillDifficultyLabel" hidden>Difficulty<select id="drillDifficulty"><option value="easiest">Easiest</option><option value="easier">Easier</option><option value="normal" selected>Normal</option><option value="harder">Harder</option><option value="hardest">Hardest</option></select></label>
+<button id="newCalculation">New position</button>
+<small id="drillStatus" role="status"></small>
+<article><strong>First attempts</strong><span id="drillRecord"></span><small id="drillProgress"></small></article>
+<small id="drillNotice"></small>
+</div>
+<div id="curriculum" hidden>
+<h3>Study progress</h3><strong id="academyCount"></strong>
+<progress id="academyProgress" aria-label="Completed lessons"></progress>
+<button id="assessment">Calculation test · 5 positions</button>
+<small id="testRecord"></small>
+<details id="recommendations"><summary>Recommended for you</summary>
+<div id="suggestions"></div><button id="updateSkills">Review last 10 games</button>
+<small id="skillStatus" role="status"></small></details>
+<div id="syllabus"></div>
+</div>
+<div id="archiveControls" hidden>
+<h3>Study library</h3>
+<label>My players<select id="masterName"></select></label>
+<details id="findPlayer"><summary>＋ Find a player</summary>
+<label>Player name<input type="search" id="findName" placeholder="Anand, Gukesh or @username" autocomplete="off"></label>
+<small id="searchNote" role="status"></small>
+<select id="matches" aria-label="Matching players" hidden></select>
+<div id="fetchControls" hidden>
+<button id="openPlayer">Open my games for this player</button>
+<label>Games to fetch (1–50)<input type="number" id="fetchCount" min="1" max="50" value="5"></label>
+<button id="fetchPlayer">Preview games</button>
+<small>Only games you choose to save go into your library.</small>
+</div></details>
+<article id="previewActions" hidden><strong>Temporary preview</strong>
+<button id="saveOne">Save this game</button><button id="saveBatch">Save all fetched games</button>
+<small id="saveNote" role="status"></small></article>
+<label>Newest in collection<select id="masterLimit"><option value="5">Last 5</option><option value="10">Last 10</option><option value="custom">Custom count</option><option value="all">All available</option></select></label>
+<input id="masterCount" aria-label="Game count" type="number" min="1" value="15" hidden>
+<label>Game<select id="masterGame"></select></label>
+<button id="classic">Featured game</button>
+<small id="sample"></small>
+<article><h3>Playing style</h3><strong id="styleIdea"></strong><p id="stats"></p><button id="playStyle">Use for my opponent</button></article>
+<h3>Personal training</h3>
+<label>My games<select id="reviewSize"><option value="5">Last 5</option><option value="10">Last 10</option><option value="all">All</option></select></label>
+<button id="reviewMine">Find my mistakes</button>
+<small id="reviewProgress" role="status"></small>
+<select id="mistakes" aria-label="My training positions" hidden></select>
+<button id="retryMistake" hidden>Retry this position</button>
+<small>Selected records from <a href="https://www.pgnmentor.com/files.html" target="_blank" rel="noreferrer">PGN Mentor</a> and <a href="https://database.lichess.org/#broadcasts" target="_blank" rel="noreferrer">Lichess broadcasts</a> (November 2026, formatted and tagged under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>). Dates may be incomplete.</small>
+</div></aside>
+<aside class="guide studyBox" hidden id="studyGuide">
+<div id="lessonGuide" hidden>
+<h3 id="academyGroup"></h3><h2 id="academyTitle"></h2>
+<small id="academyPath"></small><p id="academyTheory"></p>
+<article><strong id="academyTurn"></strong><p id="academyGoal"></p></article>
+<p id="academyFeedback" role="status"></p>
+<div id="academyActions">
+<label class="toggle" id="lessonReplyLabel"><input type="checkbox" id="lessonReply" checked autocomplete="off"> Automatic Stockfish replies</label>
+<div class="row"><button id="academyNext" hidden>Next lesson →</button><button id="variationUndo" hidden>Undo move</button><button id="variationBack" hidden>Return to lesson</button></div>
+<div id="forecast"><label for="mentalLine">Calculate before moving</label>
+<input id="mentalLine" placeholder="Enter SAN or e2e4 e7e5 …" autocomplete="off" spellcheck="false">
+<button id="checkLine">Check my line</button></div>
+<div class="row"><button id="academyHint">Hint</button><button id="academyReveal">Show line</button><button id="academyRetry">Retry</button></div>
+</div>
+<details id="lineReview" hidden><summary>Review the line</summary>
+<p id="lineText"></p><div class="row"><button id="lineBack">← Back</button><button id="lineForward">Forward →</button></div>
+<p id="lineWhy"></p><small id="balance" hidden></small></details>
+<article id="candidateCard" hidden><strong>Stockfish candidates</strong><p id="candidateLines"></p><small>Starting side’s evaluation. Search estimates can differ from the reference line.</small></article>
+<details id="lessonAI" hidden><summary>AI lesson breakdown</summary>
+<p>Explain sends this position, lines and recurring mistake counts to your chosen provider. No names or full games are sent.</p>
+<label>Provider<select id="lessonProvider"></select></label>
+<label>Model<input id="lessonModel" list="lessonModels" placeholder="Model ID" autocomplete="off"></label>
+<datalist id="lessonModels"></datalist>
+<div class="row"><button id="lessonRefresh">List models</button><button id="lessonExplain">Explain</button></div>
+<p id="lessonAnswer" role="status"></p></details>
+<details id="setupDetails"><summary>Starting moves</summary><p id="setupMoves"></p></details>
+<button id="saveStudyPuzzle" hidden>Save puzzle</button>
+<small id="academyCredit"></small>
+</div>
+<div id="archiveGuide" hidden>
+<h3 id="studyStage">Study</h3><h2 id="studyTurn">Loading…</h2>
+<small id="studyInfo"></small>
+<div class="row" id="stageJump"></div>
+<div class="row" id="studyNav"><button id="prevPly">← Back</button><button id="nextPly">Next →</button><button id="nextDecision">Next decision</button></div>
+<article><strong id="recentLine"></strong><p id="studyFocus"></p><button id="revealStudy">Reveal answer</button></article>
+<button id="similar" hidden></button>
+<div id="studyAnswer" hidden>
+<strong id="studyFeedback"></strong>
+<p id="setupLine"></p><p id="studyIdea"></p>
+<small>Stockfish scores from the mover’s side. Positive favors the mover. Searches are approximate.</small>
+<div id="watchLines"></div>
+<button id="hideAnswer">Try again</button>
+</div>
+<details id="aiTools"><summary>AI explanations · providers</summary>
+<p>Stockfish works offline. Only “Explain” sends the current master position, moves and engine line to the selected provider. Answers for library games are cached locally and may be inaccurate.</p>
+<label>Provider<select id="provider"><option value="">Local Stockfish</option></select></label>
+<div id="providerFields" hidden>
+
+<button id="refreshModels">Refresh models</button>
+<label>Available models<select id="modelPicker"></select></label>
+<small id="modelStatus" role="status"></small>
+<button id="explainAI">Explain</button>
+</div><p id="aiText" role="status"></p></details>
+</div><p id="studyStatus" role="status"></p>
+</aside>
+<aside id="puzzlePanel" hidden>
+<div class="row"><h2>Puzzles</h2><a id="gameLink" href="/">← Back to game</a></div>
+<div id="puzzleStatus" role="status"><h3 id="puzzleTurn">Preparing puzzle…</h3><p id="puzzleMessage"></p><div id="puzzlePath"></div></div>
+<div class="row"><button id="puzzleReply" hidden>Play reply</button><button id="puzzleHint">Hint</button><button id="puzzleRetry">Retry</button><button id="puzzleWatch">▶ Solution</button></div>
+<label>Game phase<select id="puzzlePhase"><option value="opening">Opening</option><option value="middlegame">Middlegame</option><option value="endgame">Endgame</option></select></label>
+<label>Source<select id="puzzleSource"><option value="online">Lichess · live</option><option value="offline">Offline · 9 Lichess puzzles</option></select></label>
+<label id="puzzleDifficultyLabel">Difficulty<select id="puzzleDifficulty"><option value="easiest">Easiest</option><option value="easier">Easier</option><option value="normal">Normal</option><option value="harder">Harder</option><option value="hardest">Hardest</option></select></label>
+<button id="puzzleNext">Next puzzle →</button>
+<button id="keepPuzzle" hidden>Save puzzle</button>
+<a href="/study#saved">Open saved puzzles in Study →</a>
+<small id="puzzleProgress"></small>
+<div id="puzzleSourceNote"><p id="puzzleInfo"></p><p id="puzzleNotice"></p>Practice stays local. Puzzle ratings are separate from game Elo.</div>
+</aside></section></main>
+<script src="/board-layout.js"></script>
+<script src="/notices.js"></script>
+<dialog id="resignDialog" aria-labelledby="resignTitle">
+<h2 id="resignTitle">Resign this game?</h2>
+<p id="resignMessage"></p>
+<div class="row"><button id="cancelResign" autofocus>Keep playing</button><button id="confirmResign">Resign</button></div>
+</dialog>
+<dialog id="pgnDialog" aria-labelledby="pgnTitle">
+<h2 id="pgnTitle">Game PGN</h2>
+<p>Automatic copying was unavailable. Copy the selected text with Ctrl+C or your device’s Copy command.</p>
+<textarea id="pgnText" readonly aria-label="Game PGN"></textarea>
+<button id="closePgn">Close</button>
+</dialog>
+<dialog id="promotion"><h2>Promote to</h2></dialog>
+<script>
+const $=id=>document.getElementById(id), board=$('board')
+const studyMode=document.location?.pathname==='/study'
+const puzzleMode=document.location?.pathname==='/puzzles'
+let replay=null,paused=false
+let step=0,trial=false,markStart,manual=[],state,selected='',drag,busy=false,timer
+const flipped=()=>state.side==='b'
+const manualBoard=()=>!studyMode&&!puzzleMode&&!chat()&&!$('autoReply').checked
+const otherTurn=()=>state.moves.length%2!==Number(flipped())
+const mine=p=>(state?.academy&&!state.vsEngine?state.turn==='b':manualBoard()?state.moves.length%2:flipped())?/[a-z]/.test(p):/[A-Z]/.test(p)
+const waitingForOpponent=()=>state?.academy?state.vsEngine&&state.turn!==state.side:puzzleMode?state.turn!==state.side:studyMode?otherTurn():!manualBoard()&&otherTurn()
+const pieces={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'}
+const chat=()=>state.level==='chat'
+const mode=$('mode'),draw=$('draw'),size=$('boardSize'),divider=$('resize')
+mode.value=localStorage.getItem('tempo.mode')||(localStorage.getItem('tempo.coaching')==='on'?'full':'off')
+const enabled=()=>mode.value!=='off',full=()=>mode.value==='full'
+draw.checked=localStorage.getItem('tempo.arrows')!=='off'
+draw.onchange=()=>{
+ localStorage.setItem('tempo.arrows',draw.checked?'on':'off')
+ manual=[]
+ if(state)render()
+}
+mode.onchange=()=>{
+ localStorage.setItem('tempo.mode',mode.value)
+ step=0;trial=false;selected='';manual=[]
+ if(!state)return
+ state.lesson=null
+ render()
+ if(enabled()&&state.coachVersion===2&&!waitingForOpponent()&&!state.result)send('lesson')
+}
+let bounds=[0,1]
+function fitBoard(reset=false){
+ const {min,max,value,pixels}=tempoBoardLayout(reset)
+ bounds=[min,max]
+ size.value=value
+ divider.setAttribute('aria-valuenow',size.value)
+ size.setAttribute('aria-valuetext',pixels+' pixels')
+}
+size.value=localStorage.getItem('tempo.boardSize')||'50'
+size.oninput=()=>{localStorage.setItem('tempo.boardSize',size.value);fitBoard()}
+divider.onpointerdown=e=>{divider.setPointerCapture(e.pointerId);e.preventDefault()}
+divider.onpointermove=e=>{
+ if(!divider.hasPointerCapture(e.pointerId))return
+ const x=e.clientX-board.getBoundingClientRect().left-divider.clientWidth/2
+ size.value=Math.round((x-bounds[0])*100/Math.max(1,bounds[1]-bounds[0]))
+ size.oninput()
+}
+divider.ondblclick=()=>{localStorage.removeItem('tempo.boardSize');fitBoard(true)}
+divider.onkeydown=e=>{
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();size.value=Number(size.value)+(e.key==='ArrowLeft'?-3:3);size.oninput()
+ }
+}
+window.addEventListener('resize',()=>fitBoard())
+fitBoard()
+function training(s){
+ const l=s.lesson, valid=enabled()&&!waitingForOpponent()&&!s.result&&!trial&&!step&&!replay
+ $('training').hidden=!valid
+ if(!valid)return
+ const alerts=l?.signals||[]
+ const direct=alerts.find(item=>item.defense)
+ const trap=direct||l?.trapResult
+ const visible=full()&&!!l?.showTraps
+ $('showTraps').hidden=!full()||!l
+ $('showTraps').textContent=visible?'Hide traps':'Show traps'
+ $('showTraps').setAttribute('aria-expanded',String(visible))
+ $('trapCard').hidden=!visible
+ if(visible){
+  const card=$('trapCard')
+  card.replaceChildren()
+  if(!trap)card.textContent=l.trapError||'Checking setups up to three moves ahead…'
+  else{
+   const head=document.createElement('strong'),note=document.createElement('p'),text=document.createElement('p')
+   head.textContent=trap.example?'Practice example · '+l.phase:trap.setup>1?'Possible setup · '+trap.setup+' moves':'Available now'
+   note.textContent=trap.example?'No live trap found in this search. This example starts on a different board.':trap.setup>1?'The setup depends on their replies.':'Compare the tempting capture with a stronger defense.'
+   text.textContent=trap.kind+' · '+trap.text
+   card.append(head,note,text)
+   for(const [label,steps] of [['Takes the bait',trap.steps],['Stronger defense',trap.defense]]){
+    const button=document.createElement('button')
+    button.textContent='▶ '+label
+    button.onclick=()=>review(null,true,{...trap,steps,title:(trap.example?'Example · ':'')+label})
+    card.append(button)
+   }
+  }
+ }
+ const detected=alerts.length>0||!!(trap&&!trap.example&&trap.setup===1)
+ $('dot').classList.toggle('on',detected)
+ $('alertText').textContent=!l?'Scanning position…':!l.training?'Restart Tempo to load updated coaching.':detected?'Tactic or trap detected':'No tactic detected'
+ $('brief').hidden=full()||!l?.training
+ $('cue').textContent=l?.training?.cue||''
+ $('aim').hidden=!l?.training
+ $('goal').textContent=l?.training?.plan||''
+ $('planHeading').textContent=l?.phase?l.phase+' plan':'Long-term plan'
+ $('signalCards').replaceChildren()
+ if(full())for(const item of alerts){
+  if(item.defense)continue
+  const div=document.createElement('div'),heading=document.createElement('strong'),txt=document.createElement('p'),btn=document.createElement('button')
+  heading.textContent=item.kind
+  txt.textContent=item.text
+  btn.textContent='▶ See why'
+  btn.onclick=()=>review(null,true,item)
+  div.append(heading,txt,btn)
+  $('signalCards').append(div)
+ }
+}
+$('showTraps').onclick=async()=>{
+ const l=state?.lesson
+ if(!l||!full()||busy||replay)return
+ l.showTraps=!l.showTraps
+ l.trapError=''
+ training(state)
+ if(!l.showTraps||l.trapResult||l.trapPending||l.signals.some(item=>item.defense))return
+ l.trapPending=true
+ try{
+  const res=await fetch('/play',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({op:'traps',fen:state.fen})})
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(!data.trap)throw Error()
+  l.trapResult=data.trap
+ }catch{
+  l.trapError='Could not check this position. Close and reopen Show traps to retry.'
+ }finally{
+  l.trapPending=false
+  if(state.lesson===l)training(state)
+ }
+}
+const stage=$('stage')
+let renderedSeed
+function generator(s){
+ const active=s.practice
+ if(renderedSeed!==active?.fen){
+  renderedSeed=active?.fen
+  if(active)stage.value=active.phase
+  $('path').open=false
+ }
+ const topic=$('topic')
+ if(s.topics&&topic.dataset.phase!==stage.value){
+  topic.dataset.phase=stage.value
+  topic.replaceChildren(new Option('Random topic',''))
+  const options=stage.value==='Endgame'?s.topics.endings:s.topics.openings
+  for(const name of options)topic.append(new Option(name,name))
+  const pref=localStorage.getItem('tempo.topic.'+stage.value)
+  if(options.includes(pref))topic.value=pref
+ }
+ const here=active?.phase===stage.value, saved=s.slots?.includes(stage.value)
+ $('new').textContent=active?'← Regular game':'＋ New game'
+ $('generate').textContent=saved?'New position':'Generate'
+ $('resume').hidden=!saved||here
+ $('resume').textContent='Resume '+stage.value.toLowerCase()
+ $('retry').hidden=!here
+ $('genMessage').textContent=s.problem||(!s.slots?'Restart Tempo to enable training.':active?(here?'': 'Your current position stays saved.'):'Your regular game stays saved.')
+ $('genMessage').hidden=!$('genMessage').textContent
+ $('seed').hidden=!active
+ $('generate').disabled=!s.slots
+ if(active){
+  $('seedTitle').textContent=active.phase+' · '+active.title
+  $('goalText').hidden=!!s.lesson&&active.phase!==s.lesson.phase
+  $('goalText').textContent=flipped()&&active.phase==='Endgame'?'Play the other side of this ending. Check promotion threats and king activity.':active.goal
+  $('path').hidden=!active.labels.length
+  $('pathText').textContent=active.labels.map((x,i)=>i%2?x:(i/2+1)+'. '+x).join(' ')
+ }
+}
+$('topic').onchange=()=>localStorage.setItem('tempo.topic.'+stage.value,$('topic').value)
+stage.onchange=()=>{if(state)generator(state)}
+$('generate').onclick=()=>{
+ if(busy||!state)return
+ if(state.slots?.includes(stage.value)&&!confirm('Replace the saved '+stage.value.toLowerCase()+' practice position? Your regular game stays saved.'))return
+ $('genMessage').hidden=false
+ $('genMessage').textContent='Stockfish is checking a new position…'
+ send('generate',stage.value)
+}
+$('retry').onclick=()=>{if(!busy&&(!state.moves.length||confirm('Return to the start of this exercise?')))send('retry')}
+$('resume').onclick=()=>send('resume',stage.value)
+function render(){
+ if(studyMode)return renderStudy()
+ if(puzzleMode)return renderPuzzle()
+ generator(state)
+ const s=state, waiting=waitingForOpponent(), last=s.moves.at(-1)||''
+ $('manualReply').hidden=!otherTurn()||!!s.result||chat()||$('autoReply').checked
+ $('autoReply').disabled=chat()
+ $('turn').textContent=s.result||((manualBoard()?(s.moves.length%2?'Black to move':'White to move'):waiting?(chat()?'ChatGPT to move':$('autoReply').checked?'Thinking…':'Stockfish to move'):'Your move')+(s.check?' · Check':''))
+ $('opponent').textContent=chat()?'ChatGPT':s.version
+ $('rating').textContent=chat()?'Chat game':'~'+s.level+' Elo'
+ if(s.levels && !$('level').dataset.ready){
+  $('level').replaceChildren()
+  for(const label of ['Practice · approximate Elo','Stockfish · stronger practice','Chat']){
+   const group=document.createElement('optgroup')
+   group.label=label
+   for(const v of s.levels){
+    const category=v==='chat'?'Chat':Number(v)<1320?'Practice':'Stockfish'
+    if(label.startsWith(category))group.append(new Option(v==='chat'?'Play with ChatGPT':'~'+v+' Elo',v))
+   }
+   $('level').append(group)
+  }
+  $('level').dataset.ready='1'
+ }
+ const chatOption=$('level').querySelector('option[value="chat"]')
+ if(chatOption)chatOption.disabled=!!s.practice||flipped()
+ $('side').value=s.side||'w'
+ $('mySide').textContent=flipped()?'Black':'White'
+ $('myIcon').classList.toggle('white',!flipped())
+ $('oppIcon').classList.toggle('white',flipped())
+ $('myIcon').textContent=flipped()?'♟':'♙'
+ $('oppIcon').textContent=flipped()?'♘':'♞'
+ $('opponentStyle').value=s.style||'normal'
+ $('opponentStyle').disabled=chat()
+ if(!chat()&&s.style&&s.style!=='normal')$('opponent').textContent=s.style+' style'
+ $('level').value=s.level
+ $('detail').textContent=chat()?'Message “your move” in this chat after playing.':'Estimated level · stronger settings favor the best lines.'
+ $('quiet').hidden=enabled()
+ training(s)
+ $('arrowsTitle').hidden=!draw.checked
+ $('guideActions').hidden=!full()
+ $('coach').hidden=$('hint').hidden=!full()
+ $('try').hidden=!full()
+ $('try').disabled=waiting||!!s.result
+ $('try').classList.toggle('active',trial)
+ $('try').textContent=trial?'Cancel':'Try move'
+ $('note').textContent=trial?'Drag or click a move to preview it without playing.':s.lesson?'':s.result||s.note
+  $('compare').hidden=!full()||s.moves.length<=Number(flipped())||s.coachVersion!==2
+ $('compare').disabled=waiting&&!s.result
+ if(s.coachVersion!==2){
+  $('note').textContent='Restart web.py and refresh this page to load the new coach and opponent.'
+  $('try').disabled=$('hint').disabled=true
+ }
+ $('note').hidden=!$('note').textContent
+ $('lesson').hidden=!full()||!s.lesson||trial
+ if(full()&&s.lesson&&!trial)showLesson(s.lesson)
+ $('turn').textContent=step?'Preview · '+step+' / '+s.lesson.steps.length:trial?'Try a move':$('turn').textContent
+ $('undo').disabled=!s.resigned&&s.moves.length<=(manualBoard()?0:Number(flipped()))
+ $('undo').textContent=s.resigned?'↶ Undo resignation':'↶ Undo move'
+ $('resign').disabled=!!s.result||!s.moves.length||!!replay||!!step||trial||busy
+ $('reviewGame').hidden=!s.moves.length
+ $('guidedGame').hidden=!s.result||!s.moves.length
+ $('copyPgn').disabled=!s.pgn||!s.moves.length
+ $('hint').disabled=waiting||!!s.result||s.coachVersion!==2
+ $('moves').replaceChildren()
+ if(!s.labels.length)$('moves').textContent='White to start'
+ for(let i=0;i<s.labels.length;i+=2){
+  let row=document.createElement('div')
+  row.innerHTML='<span>'+(i/2+1)+'.</span><b>'+s.labels[i]+'</b><b>'+(s.labels[i+1]||'')+'</b>'
+  if(full()&&s.coachVersion===2&&(!waiting||s.result)){
+   const ply=i+Number(flipped())
+   const move=row.children[1+Number(flipped())]
+   if(ply<s.labels.length){
+   move.className='reviewable'
+   move.title='Replay from move '+(i/2+1)
+   move.tabIndex=0
+   move.onclick=()=>review(ply)
+   move.onkeydown=e=>{if(e.key==='Enter')review(ply)}
+   }
+  }
+  $('moves').append(row)
+ }
+ $('moves').scrollTop=$('moves').scrollHeight
+ paintPosition(s,last)
+}
+function paintPosition(s,last){
+ board.replaceChildren()
+ if(replay)$('turn').textContent=replay.heading
+ const shown=replay?replay.board:step?s.lesson.steps[step-1].board:s.board
+ const squares=Object.entries(shown)
+ if(flipped())squares.reverse()
+ squares.forEach(([sq,p],i)=>{
+  const el=document.createElement('button'), dark=(i%8+Math.floor(i/8))%2,light=p!=='.'&&p===p.toUpperCase()
+  el.dataset.sq=sq
+  el.className='sq'+(dark?' dark':'')+((replay?replay.last:step?s.lesson.steps[step-1].move:last).includes(sq)?' last':'')+(full()&&s.hint?.includes(sq)?' tip':'')+(selected===sq?' sel':'')+(!replay&&!step&&s.check&&p===((puzzleMode||s.academy?s.turn==='b':s.moves.length%2)?'k':'K')?' check':'')
+  if(selected&&s.legal.some(m=>m.startsWith(selected+sq)))el.className+=' legal'+(p!=='.'?' capture':'')
+  el.setAttribute('aria-label',sq+(p==='.'?'':(light?' white ':' black ')+pieces[p.toLowerCase()]))
+  if(i%8===0)el.innerHTML='<i>'+sq[1]+'</i>'
+  if(i>=56)el.innerHTML+='<em>'+sq[0]+'</em>'
+  if(p!=='.')el.innerHTML+='<b class="'+(light?'light':'')+'">'+'♚♛♜♝♞♟'['kqrbnp'.indexOf(p.toLowerCase())]+'</b>'
+  board.append(el)
+ })
+ drawArrows()
+}
+const pace=$('pace')
+pace.value=localStorage.getItem('tempo.pace')||'640'
+pace.onchange=()=>localStorage.setItem('tempo.pace',pace.value)
+function arrow(m,color,dashed=false){
+ const point=s=>[50+100*('abcdefgh'.indexOf(s[0])),850-100*Number(s[1])].map(n=>flipped()?800-n:n)
+ const [x,y]=point(m),[a,b]=point(m.slice(2))
+ const len=Math.hypot(a-x,b-y)
+ if(!len)return ''
+ const angle=Math.atan2(b-y,a-x)*180/Math.PI
+ return '<g transform="translate('+x+' '+y+') rotate('+angle+')" fill="'+color+'" opacity=".84"><path d="M 19 0 H '+(len-35)+'" stroke="'+color+'" stroke-width="13" stroke-linecap="round" '+(dashed?'stroke-dasharray="15 12"':'')+'/><path d="M '+(len-45)+' -22 l 43 22 -43 22 z"/></g>'
+}
+function drawArrows(){
+ if(puzzleMode||studyMode){
+  $('arrows').innerHTML=manual.map(m=>arrow(m,'#5051bd')).join('')+(state?.hint?arrow(state.hint,'#00775a'):'')
+  return
+ }
+ if(!draw.checked){$('arrows').replaceChildren();return}
+ if(replay){
+  $('arrows').innerHTML=replay.next?arrow(replay.next,replay.black?'#d35322':'#00775a'):''
+  return
+ }
+ const steps=state.lesson?.steps||[]
+ let svg=''
+ if(full()&&!trial&&!selected){
+  for(let i=step;i<Math.min(steps.length,step+2);i++)
+   svg+=arrow(steps[i].move,i%2?'#d35322':'#00775a',i>step)
+ }
+ $('arrows').innerHTML=svg+manual.map(m=>arrow(m,'#5051bd')).join('')
+}
+function showLesson(l){
+ $('phase').textContent=l.phase+' · what to look for'
+ $('focus').textContent=l.focus
+ if($('book').dataset.phase!==l.phase){
+  $('book').open=l.phase==='Opening'
+  $('book').dataset.phase=l.phase
+ }
+ $('book').hidden=l.phase!=='Opening'
+ $('opening').textContent=l.phase==='Opening'?l.opening.title:l.phase
+ $('phaseTopic').textContent=l.phase==='Endgame'?'Counterplay & conversion':'King safety & pawn breaks'
+ $('lastIdea').textContent=l.last
+ $('lastIdea').hidden=!l.last||!!l.intent
+ $('intent').hidden=!l.intent
+ if(l.intent){
+  $('recent').textContent=l.intent.recent
+  $('pressure').textContent=l.intent.now
+  $('planGuess').textContent=l.intent.plan
+  $('evidence').textContent=l.intent.evidence
+ }
+ $('plan').textContent=l.opening?.plan||''
+ $('milestones').replaceChildren()
+ if(l.playbook?.length){
+  const caption=document.createElement('small')
+  caption.textContent='Typical ideas · ✓ played · check the engine line before committing'
+  $('milestones').append(caption)
+ }
+ for(const goal of l.playbook||[]){
+  const p=document.createElement('p')
+  p.textContent=(goal.done?'✓ ':'○ ')+goal.text
+  if(goal.done)p.style.color='var(--accent)'
+  $('milestones').append(p)
+ }
+ const book=l.training?.white&&l.phase==='Opening'
+ $('bothSides').hidden=!book
+ $('trap').hidden=!!book
+ $('whiteIdea').textContent=l.training?.white||''
+ $('blackIdea').textContent=l.training?.black||''
+ $('trap').textContent=l.opening?'Watch for this pattern · '+l.opening.trap:''
+ $('wings').textContent=l.wings
+ $('verdict').textContent=l.verdict
+ $('verdict').hidden=!l.verdict
+ const shown=l.steps[Math.max(0,step-1)]
+ $('why').textContent=(step?'':'Try ')+shown.label+' · '+shown.why
+ $('line').replaceChildren();$('choices').replaceChildren()
+ l.choices.forEach(c=>{
+  const btn=document.createElement('button')
+  btn.textContent=c.label
+  btn.classList.toggle('active',c.move===l.steps[0].move)
+  btn.onclick=()=>send('lesson',c.move)
+  $('choices').append(btn)
+ })
+ l.steps.forEach((item,i)=>{
+  const btn=document.createElement('button')
+  btn.textContent=item.label
+  btn.classList.toggle('active',step===i+1)
+  btn.onclick=()=>go(i+1)
+  $('line').append(btn)
+ })
+ $('back').disabled=step===0
+ $('forward').disabled=step===l.steps.length
+ $('play').textContent='Play '+l.steps[0].label
+}
+async function animateMove(m,factor=1){
+ const shifts=[m]
+ const rook={e1g1:'h1f1',e1c1:'a1d1',e8g8:'h8f8',e8c8:'a8d8'}[m]
+ if(rook&&board.querySelector('[data-sq="'+m.slice(2,4)+'"] b')?.textContent==='♚')shifts.push(rook)
+ await Promise.all(shifts.map(async move=>{
+  const piece=board.querySelector('[data-sq="'+move.slice(2,4)+'"] b')
+  if(!piece)return
+  const dx=move.charCodeAt(0)-move.charCodeAt(2),dy=Number(move[3])-Number(move[1])
+  piece.parentElement.style.zIndex=3
+  await piece.animate([{transform:'translate('+dx*(flipped()?-100:100)+'%,'+dy*(flipped()?-100:100)+'%)'},{transform:'none'}],{duration:Number(pace.value)*factor,easing:'cubic-bezier(.23,.6,.28,1)'}).finished
+  piece.parentElement.style.zIndex=''
+ }))
+}
+async function go(n){
+ if(busy||!state.lesson)return
+ const prev=step
+ step=n;selected='';manual=[];render()
+ if(n===prev+1){
+  busy=true
+  try{await animateMove(state.lesson.steps[prev].move)}finally{busy=false}
+ }
+}
+$('back').onclick=()=>go(step-1)
+$('forward').onclick=()=>go(step+1)
+$('home').onclick=()=>go(0)
+$('try').onclick=()=>{if(busy)return;trial=!trial;selected='';manual=[];step=0;render()}
+$('play').onclick=()=>{if(!busy){step=0;render();send('move',state.lesson.steps[0].move)}}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+async function waitReplay(token,ms){
+ while(replay===token&&(paused||ms>0)){
+  await sleep(50)
+  if(!paused)ms-=50
+ }
+ return replay===token
+}
+function restore(token){
+ if(token!==replay)return
+ replay=null;paused=false;busy=false
+ $('side').disabled=false
+ $('reviewPanel').hidden=true
+ $('new').disabled=false
+ document.body.classList.remove('replaying')
+ render()
+}
+async function review(index,watch=false,signal=null){
+ if(busy||drag||!full()||(!state.result&&waitingForOpponent()))return
+ busy=true;paused=false;step=0;trial=false;manual=[];selected=''
+ const token=replay={board:state.board,last:'',heading:'Analysing…'}
+ document.body.classList.add('replaying')
+ $('new').disabled=true
+ $('side').disabled=true
+ $('reviewPanel').hidden=false
+ $('reviewTitle').textContent='Calculation practice'
+ $('summary').textContent='Checking the strongest replies…'
+ $('sequence').textContent=$('comment').textContent=''
+ $('pause').textContent='Pause'
+ render()
+ try{
+  let data
+  if(watch){
+   data={index:signal?.index??state.moves.length,board:signal?.board||state.board,improved:signal?.steps||state.lesson.steps,
+         message:signal?.text||state.lesson.verdict||state.lesson.focus}
+  }else{
+   const res=await fetch('/play',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op:'review',value:index,fen:state.fen})})
+   if(!res.ok)throw Error('Position changed')
+   data=await res.json()
+  }
+  if(token!==replay)return
+  if(!data.improved?.length)throw Error('Restart web.py')
+  $('summary').textContent=data.message
+  const lines=watch?[[signal?.title||'Calculation',data.improved]]:[['Your game',data.original],['Stockfish line',data.improved]]
+  for(const [title,line] of lines){
+   token.board=data.board;token.last='';token.next=null
+   token.heading=title
+   $('reviewTitle').textContent='Move '+(1+Math.floor(data.index/2))+' · '+title
+   $('comment').textContent='Starting position'
+   $('sequence').textContent=''
+   render()
+   if(!await waitReplay(token,700))return
+   for(const [i,item] of line.entries()){
+    token.next=item.move;token.black=i%2===1
+    token.heading=title+' · '+(i+1)+' / '+line.length
+    $('sequence').textContent=(Math.floor((data.index+i)/2)+1)+((data.index+i)%2?'… ':'. ')+item.label
+    $('comment').textContent=item.why
+    render()
+    if(!await waitReplay(token,680))return
+    token.next=null;token.last=item.move;token.board=item.board
+    render()
+    await animateMove(item.move)
+    if(!await waitReplay(token,850))return
+   }
+   if(!await waitReplay(token,600))return
+  }
+ }catch(error){
+  if(replay===token){
+   $('summary').textContent='Could not load the line. Restart web.py and refresh the board.'
+   await waitReplay(token,2400)
+  }
+ }finally{restore(token)}
+}
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'}
+$('return').onclick=()=>restore(replay)
+$('compare').onclick=()=>review()
+$('watch').onclick=()=>review(null,true)
+function squareAt(e){
+ return document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq')?.dataset.sq
+}
+board.oncontextmenu=e=>e.preventDefault()
+function saveStatus(message){
+ $('autoSave').hidden=!message
+ $('autoSave').textContent=message
+}
+function scheduleOpponent(){
+ if(waitingForOpponent()&&!state.result&&(chat()||$('autoReply').checked)){
+  timer=setTimeout(()=>send('reply'),chat()?1400:300)
+ }
+}
+$('manualReply').onclick=()=>{if(state&&otherTurn()&&!state.result)send('reply')}
+$('autoReply').checked=localStorage.getItem('tempo.autoReply')!=='off'
+$('autoReply').onchange=()=>{
+ localStorage.setItem('tempo.autoReply',$('autoReply').checked?'on':'off')
+ if(!state||studyMode||puzzleMode)return
+ clearTimeout(timer)
+ selected='';trial=false;step=0
+ render()
+ if(!busy)scheduleOpponent()
+}
+async function send(op,value,dropped=false){
+ if(busy)return
+ clearTimeout(timer)
+ busy=true
+ $('side').disabled=true
+ $('resign').disabled=true
+ const writing=['move','undo','resign','new','generate','retry'].includes(op)
+ if(writing)saveStatus('Saving…')
+ let confirmed=false
+ try{
+  let res=await fetch(op?'/play':'/state',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,value,manual:manualBoard(),fen:state.fen,topic:op==='generate'?$('topic').value:undefined})}:{})
+  const next=await res.json()
+  if(!res.ok&&res.status!==409)throw Error(next.error||'Could not reach Tempo.')
+  confirmed=res.ok&&!next.problem
+  if(!confirmed){
+   saveStatus('')
+   notify('Action not completed',next.problem||'The position changed. Check the board and try again.','error','game')
+  }else{
+   saveStatus(next.moves.length||next.practice?'✓ Saved on this device':'')
+   if(op==='new'&&state?.moves.length&&!state.practice)notify('Previous game saved','Open User → Local games to review it.','success','game')
+   else if(next.result&&!state?.result&&['move','reply','resign'].includes(op))notify(next.practice?'Practice saved':'Game saved',next.result,'success','game')
+   else if(op==='generate')notify('Practice position saved','You can resume it later.','success','game')
+   else if(op==='style')notify('Opponent style saved',next.style==='normal'?'Standard Stockfish':next.style,'success','game')
+  }
+  if(next.hint){
+   next.originalNote=state.originalNote??state.note
+   if(!full()){next.hint=null;next.note=next.originalNote}
+  }
+  const moved=state&&['move','reply'].includes(op)&&next.moves.length===state.moves.length+1
+  state=next
+  selected='';step=0;trial=false;manual=[]
+  if(!enabled())state.lesson=null
+  render()
+  if(moved&&!dropped)await animateMove(next.moves.at(-1),op==="reply" ? .68 : 1)
+  if(!state.problem&&enabled()&&!waitingForOpponent()&&!state.result&&op!=='lesson'&&state.coachVersion===2&&res.ok){
+   busy=false
+   return await send('lesson')
+  }
+  scheduleOpponent()
+ }catch(error){
+  if(!confirmed&&(writing||op==='reply'||op==='style')){
+   saveStatus('Save not confirmed')
+   notify('Save not confirmed',error.message+' Check the board after reconnecting.','error','game')
+  }
+  $('turn').textContent='Reconnecting…'
+  timer=setTimeout(()=>send(),2500)
+ }finally{
+  busy=false
+  $('side').disabled=false
+  $('resign').disabled=!state?.moves.length||!!state.result||!!replay||!!step||trial
+ }
+}
+function submitMove(move,dropped){
+ if(studyMode)return studyGuess(move)
+ if(puzzleMode)return puzzleMove(move,dropped)
+ return send(trial?'lesson':'move',move,dropped)
+}
+function pick(sq,dropped=false){
+ if(!state||step||busy||waitingForOpponent()||state.result)return
+ const choices=state.legal.filter(m=>selected&&m.startsWith(selected+sq))
+ if(choices.length===1)return submitMove(choices[0],dropped)
+ if(choices.length){
+  let d=$('promotion')
+  d.querySelectorAll('button').forEach(b=>b.remove())
+  for(let m of choices){let b=document.createElement('button');b.textContent=pieces[m[4]];b.onclick=()=>{d.close();submitMove(m,dropped)};d.append(b)}
+  return d.showModal()
+ }
+ selected=sq!==selected&&mine(state.board[sq])?sq:''
+ render()
+}
+board.onpointerdown=e=>{
+ if(e.button===2&&state&&!busy&&draw.checked){
+  e.preventDefault()
+  markStart=squareAt(e)
+  board.setPointerCapture(e.pointerId)
+  return
+ }
+ manual=[];if(state)drawArrows()
+ if(!state||step||busy||waitingForOpponent()||state.result||e.button!==0)return
+ const sq=e.target.closest('.sq')?.dataset.sq
+ if(!sq)return
+ drag={sq,x:e.clientX,y:e.clientY}
+ board.setPointerCapture(e.pointerId)
+}
+board.onpointermove=e=>{
+ if(!drag||!mine(state.board[drag.sq]))return
+ if(!drag.ghost&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){
+  selected=drag.sq;render()
+  const source=board.querySelector('.sel b'),g=drag.ghost=source.cloneNode(true)
+  source.style.visibility='hidden'
+  g.className=flipped()?'ghost':'ghost light'
+  g.style.cssText='position:fixed;inset:auto;transform:translate(-50%,-50%);font-size:'+board.clientWidth*.103+'px;z-index:10'
+  document.body.append(g)
+ }
+ if(drag.ghost){
+  board.querySelector('.drop')?.classList.remove('drop')
+  board.querySelector('.legal[data-sq="'+squareAt(e)+'"]')?.classList.add('drop')
+  drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
+}
+board.onpointerup=e=>{
+ if(markStart){
+  const dest=squareAt(e),m=markStart+dest
+  if(dest&&dest!==markStart)manual=manual.includes(m)?manual.filter(x=>x!==m):[...manual,m]
+  else manual=[]
+  markStart=null;drawArrows();return
+ }
+ if(!drag)return
+ const sq=squareAt(e),dropped=!!drag.ghost
+ drag.ghost?.remove();drag=null
+ render()
+ if(sq){
+  if(dropped&&!trial&&state.legal.includes(selected+sq)){
+   const source=board.querySelector('.sel b')
+   const dest=board.querySelector('[data-sq="'+sq+'"]')
+   dest.querySelector('b')?.remove()
+   if(source)dest.append(source)
+  }
+  pick(sq,dropped)
+ }
+}
+board.onpointercancel=()=>{markStart=null;drag?.ghost?.remove();drag=null;render()}
+board.onclick=e=>{if(e.detail===0&&e.target.dataset.sq)pick(e.target.dataset.sq)}
+$('side').onchange=e=>send('side',e.target.value)
+$('opponentStyle').onchange=e=>send('style',e.target.value)
+$('level').onchange=e=>send('level',e.target.value)
+$('new').onclick=()=>{if(state?.practice)return send('regular');if(state&&(!state.moves.length||state.result||confirm('Start a new game?')))send('new')}
+$('undo').onclick=()=>send('undo')
+const resignDialog=$('resignDialog')
+$('resign').onclick=()=>{
+ if(busy||replay||state.result||!state.moves.length)return
+ clearTimeout(timer)
+ $('resignMessage').textContent=(flipped()?'White':'Black')+' will win. You can still analyze the game or copy its PGN.'
+ resignDialog.showModal()
+}
+function keepPlaying(){
+ resignDialog.close()
+ scheduleOpponent()
+}
+$('cancelResign').onclick=keepPlaying
+resignDialog.oncancel=e=>{e.preventDefault();keepPlaying()}
+$('confirmResign').onclick=()=>{resignDialog.close();send('resign')}
+$('closePgn').onclick=()=>$('pgnDialog').close()
+let copyTimer
+$('copyPgn').onclick=async()=>{
+ const pgn=state.pgn,status=$('copyStatus')
+ clearTimeout(copyTimer)
+ status.hidden=true
+ try{
+  await navigator.clipboard.writeText(pgn)
+ }catch{
+  const text=$('pgnText')
+  text.value=pgn
+  $('pgnDialog').showModal()
+  text.focus()
+  text.select()
+  try{if(!document.execCommand('copy'))return}catch{return}
+  $('pgnDialog').close()
+ }
+ notify('PGN copied','Ready to paste.','success','copy')
+ status.textContent='PGN copied'
+ status.hidden=false
+ copyTimer=setTimeout(()=>status.hidden=true,2500)
+}
+$('hint').onclick=()=>send('lesson')
+const practicePage=(studyMode||puzzleMode)?crypto.randomUUID():null
+if(practicePage){
+ window.addEventListener('pagehide',()=>{
+  fetch('/play',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+   body:JSON.stringify({op:'closePage',page:practicePage})}).catch(()=>{})
+ })
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+}
+if(studyMode){
+ document.title='Study · Tempo'
+ document.querySelector('header h1').lastChild.textContent='Study'
+ document.querySelector('.controls').hidden=document.querySelector('.guide').hidden=true
+ $('collection').hidden=$('studyGuide').hidden=false
+ $('studyLink').href='/'
+ $('studyLink').textContent='← Play'
+ $('new').hidden=true
+ draw.checked=true
+ fitBoard()
+ const script=document.createElement('script')
+ script.src='/study.js'
+ document.body.append(script)
+}else if(puzzleMode){
+ document.body.classList.add('puzzlePage')
+ document.title='Puzzles · Tempo'
+ $('puzzlePanel').hidden=false
+ draw.checked=true
+ const script=document.createElement('script')
+ script.src='/puzzles.js'
+ document.body.append(script)
+}else send()
+</script></html>

@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game analysis · Tempo</title>
+<script>
+const themeMedia=window.matchMedia('(prefers-color-scheme:dark)')
+function syncTheme(){
+ const choice=localStorage.getItem('tempo.theme')||'system'
+ document.documentElement.dataset.theme=choice==='system'?(themeMedia.matches?'dark':'light'):choice
+}
+syncTheme()
+themeMedia.addEventListener('change',syncTheme)
+document.addEventListener('DOMContentLoaded',()=>{
+ const menu=document.getElementById('theme')
+ menu.value=localStorage.getItem('tempo.theme')||'system'
+ menu.onchange=()=>{localStorage.setItem('tempo.theme',menu.value);syncTheme()}
+})
+</script>
+<link rel="stylesheet" href="/notices.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#173e35;font:14px/1.45 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:20px}h1,h2,h3,p{margin:0}h1,h2{font:700 28px Georgia}h3,label{font-weight:650}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:9px}a{color:inherit;font-weight:650}
+button,select,textarea{color:inherit;background:#fffefa;font:600 14px system-ui;border:1px solid #d7dfd8;border-radius:10px;padding:10px 12px;cursor:pointer}
+button:hover,select:hover{background:#e1eee5}button:disabled{opacity:.45;cursor:default}
+button.active,.primary{background:#184b40;color:white;border-color:#184b40}.primary:hover{background:#236454}
+header{margin-bottom:17px}header span{background:#184b40;color:white;border-radius:12px;padding:4px 8px;font:26px 'DejaVu Sans'}
+#source,article{padding:16px;background:white;border-radius:16px;border:1px solid #e1e4dc}
+textarea{width:100%;min-height:110px;resize:vertical;display:block;margin:12px 0;font:14px monospace;cursor:text}
+input,progress{accent-color:#1b6956}small,.muted{font-size:13px;color:#587068}
+#status{padding:12px 0;font-weight:600}progress{width:100%;height:6px;display:block}
+section{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(350px,1fr);gap:20px}
+aside,.left{min-width:0;display:flex;flex-direction:column;gap:12px}
+.left{position:sticky;align-self:start;top:10px}
+#wrap{display:flex;gap:9px;align-items:stretch;max-width:min(100%,calc(100dvh - 165px));width:100%;margin:auto}
+.arena{flex:1;position:relative;min-width:0}
+.chessboard{aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);container-type:inline-size;border-radius:10px;overflow:hidden}
+.sq{position:relative;background:#f0e8d2;color:#45695d}
+.dark{background:#779c89;color:#fffbee}.last{background:#ead680}.dark.last{background:#c1c569}
+.sq b{display:grid;place-items:center;position:absolute;inset:0;font:10.3cqw/1 'DejaVu Sans',serif;color:#172f29}
+.sq .white{color:#fffdf2;-webkit-text-stroke:.26cqw #19362f;paint-order:stroke fill;text-shadow:0 2px 1px #19342f55}
+.sq i,.sq em{font:700 1.9cqw system-ui;position:absolute;left:5%;top:2%}.sq em{inset:auto 6% 1% auto}
+svg{width:100%;display:block}#arrow{position:absolute;inset:0;pointer-events:none;z-index:4}
+#bar{width:15px;background:#243e38;border-radius:7px;position:relative;overflow:hidden;border:1px solid #b6c1b7}
+#fill{background:white;position:absolute;bottom:0;width:100%;transition:height .25s}
+#bar.flip{transform:rotate(180deg)}
+nav button{flex:1;padding:10px 4px}#autoplay{flex:1.8}
+#tabs{display:flex;gap:4px;margin:13px 0}#tabs button{flex:1;font-size:13px;padding:9px 4px}
+#caption{min-height:45px}#steps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#steps button{padding:6px 9px}
+#swing{margin:9px 0;color:#416257}#grade{font-weight:700;padding:4px 9px;border-radius:8px;background:#eff2e9}
+.bad{color:#ad3829!important;background:#fce6df!important}.warn{color:#945100!important;background:#fff2d4!important}.good{color:#11604b!important;background:#def1e6!important}
+#chart{height:82px;background:#edf0ea;border-radius:9px;cursor:crosshair;margin:10px 0 5px}
+#scores{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+#scores div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+#scores span{font-weight:650;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#scores strong{grid-column:2;grid-row:1/3;font-variant-numeric:tabular-nums;color:var(--accent)}
+@media(max-width:620px){#scores div{display:flex;flex-direction:column;align-items:stretch}}
+#moveAccuracy{font-weight:650;color:var(--accent)}
+#scores div{background:#ebf1e9;border-radius:12px;padding:10px;overflow:hidden;overflow-wrap:anywhere}
+#scores strong{display:block;font-size:22px}#list{max-height:290px;overflow:auto;margin-top:8px}
+.item,.cols{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center;text-align:left;width:100%;padding:9px;gap:5px}
+.item{border:1px solid transparent;border-bottom-color:#e8ebe6;border-radius:5px;font-size:13px}
+.item.current{border:2px solid #247761;background:#edf6f0}
+.item span{padding:3px;border-radius:5px;text-align:center}.item b:last-child{text-align:right}
+.cols{color:#597069;font-size:12px;padding-bottom:0}.cols span{text-align:center}.cols b:last-child{text-align:right}
+#filters select{font-size:13px;padding:8px;min-width:0}
+[hidden]{display:none!important}
+@media(max-width:780px){main{padding:12px}section{display:flex;flex-direction:column;gap:10px}.left{position:static;width:100%}#wrap{max-width:100%}header h1{font-size:22px}article{padding:12px}.row{flex-wrap:wrap}#source .row>*{flex:1}#source button{min-width:130px}}
+
+:root{color-scheme:light;--paper:#f0f3f2;--card:#fff;--surface:#f4f7f6;--line:#d7e1dd;--text:#172f2b;--muted:#506963;--accent:#116651;--warm:#9c431b;--tint:#e1f2ea;--button:#165e4d;--on:#fff;--lightSq:#eee9d7;--darkSq:#71998a;--lit:#f5dd85;--shade:#cbb956;--shadow:0 5px 18px #123e3107}
+:root[data-theme=dark]{color-scheme:dark;--paper:#111817;--card:#1b2624;--surface:#24322f;--line:#344944;--text:#e6efeb;--muted:#acc4bd;--accent:#8be0bd;--warm:#ffb18b;--tint:#213e35;--button:#8addb8;--on:#102a21;--lightSq:#b3c4ba;--darkSq:#54786f;--lit:#cfb974;--shade:#9f8847;--shadow:0 6px 20px #0001}
+body{background:var(--paper);color:var(--text)}
+button,select,textarea,dialog{background:var(--surface);border-color:var(--line);color:var(--text)}
+button:hover,select:hover{background:var(--tint)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+small,.muted,label,h3,.player small{color:var(--muted)}
+button.active,.primary,#new,#play,#try.active,#coach button.active,#line button.active{background:var(--button);color:var(--on);border-color:transparent}
+.primary:hover,#new:hover,#play:hover{filter:brightness(1.09);background:var(--button)}
+#theme{width:auto;font-size:14px;margin:0;padding:9px 11px;cursor:pointer;border-radius:10px}
+.chessboard .sq{background:var(--lightSq);color:#2c5148}
+.chessboard .sq.dark{background:var(--darkSq);color:#fffef1}
+.chessboard .sq.last{background:var(--lit)}
+.chessboard .sq.last.dark{background:var(--shade)}
+.chessboard .sq.sel{background:#efb666}
+.chessboard .sq.check{background:#e88877}
+.chessboard .sq b,.ghost{color:#11211f;filter:drop-shadow(0 1px 0 #fff6)}
+.chessboard .sq b.light,.chessboard .sq b.white,.ghost.light{color:#fffdf0;filter:drop-shadow(0 2px 1px #10241e44)}
+.chessboard .sq.legal:after{background:#0a392a80}
+.chessboard .sq.capture:after{background:none;border-color:#103a30aa}
+input,progress{accent-color:var(--accent)}
+
+main{width:100%;max-width:2300px;padding:12px clamp(14px,2vw,44px)}
+@media(max-width:770px){main{padding:10px}}
+section{grid-template-columns:minmax(0,1.38fr) minmax(380px,1fr);gap:clamp(16px,2vw,36px)}
+#wrap{max-width:min(100%,max(460px,calc(100dvh - 180px)))}
+#source,article{background:var(--card);border-color:var(--line);box-shadow:var(--shadow)}
+#scores div,#grade,.item.current{background:var(--tint)}
+#chart{background:var(--surface)}
+.cols{color:var(--muted)}
+.item{border-bottom-color:var(--line)}
+.item.current{border-color:var(--accent)}
+#swing{color:var(--muted)}
+#list{max-height:38vh}
+[data-theme=dark] #chart polyline{stroke:var(--accent)}
+[data-theme=dark] .good{background:#24463b!important;color:#9ce2bf!important}
+[data-theme=dark] .bad{background:#552d2c!important;color:#ffc2ae!important}
+[data-theme=dark] .warn{background:#4d3a20!important;color:#ffda8c!important}
+@media(max-width:900px){section{display:flex;flex-direction:column}.left{position:static;width:100%}#wrap{max-width:100%}header{flex-wrap:wrap;gap:12px}}
+
+section{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(300px,.72fr);gap:16px;align-items:start}
+.left{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;gap:10px;width:100%}
+.left h2{font-size:23px}
+#wrap,.engineWrap{position:relative;width:100%;max-width:min(100%,max(320px,calc(100dvh - 270px)));margin:0 auto}
+#bar{position:absolute;left:-10px;width:7px;inset-block:0}
+#arrow{height:100%}
+#tabs{margin:0}
+#tabs button{padding:8px 3px}
+#steps{margin:0}
+#steps button{font-size:13px}
+#turn,#lineStatus{font-weight:650;min-height:21px}
+#caption,#tip{min-height:42px;overflow-wrap:anywhere}
+#engineControls button{padding:10px 5px}
+#playLine{flex:2}
+#resetLine{flex:1.6}
+#grade{flex-shrink:0}
+#title{font-size:22px}
+#review .row{flex-wrap:wrap}
+#scores div{font-size:13px}
+#list{max-height:42vh}
+#meterRow{display:flex;justify-content:space-between;gap:5px;align-items:center}
+#flip{padding:6px 10px}
+#gameHeading,#engineHeading{min-height:36px}
+@media(max-width:1140px){
+ section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .left{position:static}
+ aside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:start}
+ aside article:last-child{grid-column:1/-1}
+}
+@media(max-width:700px){
+ section,aside{display:flex;flex-direction:column}
+ aside,article{width:100%}
+ .left{padding:12px}
+}
+#source .row{flex-wrap:wrap}
+#historyRow,#reviewRange{margin-top:10px;justify-content:flex-start}
+#reviewRange{border-top:1px solid var(--line);padding-top:12px}
+#customGames{width:7em;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:inherit}
+#reviewRange label{display:flex;align-items:center;gap:8px}
+#rangeNote{flex:1;min-width:140px}
+#reviewRange #patterns{margin-left:auto}
+#saved{min-width:0;flex:1;max-width:100%;text-overflow:ellipsis}
+#myColor{max-width:100%}#importNote{display:block;margin-top:9px;overflow-wrap:anywhere}
+#savedCount{display:block;margin-top:5px}
+#report{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+#report summary{font-weight:700;cursor:pointer;color:var(--accent)}
+#reportBody{display:grid;gap:12px;margin-top:12px}
+#reportBody h3{font-size:16px;color:var(--text)}
+.phaseGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.phaseCard{padding:14px;border-radius:12px;background:var(--surface)}
+.phaseCard strong{display:block;color:var(--accent);font-size:18px;margin:4px 0}
+.trendRow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}
+.trendRow button{flex-shrink:0}
+@media(max-width:740px){.phaseGrid{grid-template-columns:1fr}.trendRow{align-items:start;flex-direction:column}#source #saved{flex-basis:100%}}
+#personalCoach{display:grid;gap:12px;margin:12px 0;background:var(--tint)}
+#personalCoach .row{justify-content:flex-start;flex-wrap:wrap}
+#personalCoach select{max-width:100%}
+#coachModel{min-width:0;max-width:min(100%,350px)!important}
+#coachFocus{margin:0;min-height:65px;font:inherit}
+#coachSummary{margin:0;font-style:italic}
+#coachTips .phaseCard{display:grid;align-content:start;gap:8px;overflow-wrap:anywhere}
+#coachDrill{display:grid;grid-template-columns:minmax(0, min(48%,540px)) minmax(0,1fr);gap:20px}
+@media(max-width:700px){#coachDrill{grid-template-columns:1fr}}
+header .row,#editor .row,#userGames .row{flex-wrap:wrap}
+#library{min-width:0}
+.libraryPage #library{display:grid;grid-template-columns:clamp(205px,20vw,290px) minmax(0,1fr);gap:18px;align-items:start}
+#userMenu{grid-row:1/3;align-self:stretch;min-width:0}
+#sourceCards,#newCollection{display:grid;gap:5px}
+#sourceCards button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;background:transparent;border:none;width:100%;min-width:0;padding:12px;overflow-wrap:anywhere}
+#sourceCards button:hover{background:var(--card)}
+#sourceCards button[aria-pressed=true]{color:var(--on);background:var(--button)}
+#sourceCards strong{font-size:13px;opacity:.85}
+#sourceCards button:nth-child(4){margin-top:14px}
+#userMenu summary{cursor:pointer;font-weight:650;color:var(--accent);padding:14px 10px;border-top:1px solid var(--line);margin-top:12px}
+#newCollection{grid-template-columns:minmax(0,1fr);padding:0 6px}
+#newCollection input,#gameSearch,#gameTitle,#editTitle{max-width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;font:inherit}
+#userGames{min-width:0;padding:0;overflow:hidden}
+#userGames>.row{padding:18px 20px;justify-content:flex-start}
+#gameSearch{margin-left:auto}
+#gameRows{max-height:70vh;overflow:auto}
+#gameRows>p{padding:20px}
+.libraryRow{display:grid;grid-template-columns:minmax(0,1fr) 105px 95px auto;gap:16px;align-items:center;padding:15px 20px;border-top:1px solid var(--line)}
+.libraryRow:hover{background:var(--surface)}
+.libraryRow strong,.libraryRow .muted{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.libraryRow strong{font-size:15px;margin-bottom:3px}
+.libraryRow .row{gap:6px}
+.libraryRow button{padding:8px 12px;background:transparent}
+.libraryRow button:hover{background:var(--tint)}
+.libraryRow .openOne{color:var(--accent);border-color:transparent}
+.outcome{font-weight:650;font-size:13px;color:var(--muted)}
+.outcome.win{color:var(--accent)}
+.outcome.loss{color:var(--warm)}
+#source{min-width:0;padding:12px 16px}
+#toolbar,#source #reviewRange{justify-content:flex-start;flex-wrap:wrap;gap:8px}
+#toolbar select{margin-left:auto}
+#source #reviewRange{margin:0;padding:0;border:0}
+#rangeNote,#savedCount{display:none}
+#source #reviewRange #patterns{margin:0}
+#source #toolbar{display:flex}
+#source #historyRow{border-top:1px solid var(--line);padding-top:12px}
+#paste{border-top:1px solid var(--line);margin-top:12px}
+#status:empty{display:none}
+#backLibrary{margin:4px 0 12px}
+#reportBody details,#coachPanel{border-top:1px solid var(--line);padding:12px 0}
+#reportBody details>summary,#coachPanel>summary{font-size:15px}
+#reportBody details[open]>summary{margin-bottom:10px}
+#coachPanel{margin-top:14px}
+#reportBody .phaseCard details{padding:6px 0 0;border:none}
+#reportBody .phaseCard summary{font-size:13px}
+#editor{max-width:min(440px,94vw);width:100%;border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--card)}
+#editor::backdrop{background:#07181588}
+#editForm,#editChoices{display:grid;gap:12px}
+#editChoices{max-height:40vh;overflow:auto;overflow-wrap:anywhere}
+#editChoices input{margin-right:9px}
+#editTitle{width:100%;margin-top:5px}
+#editNote{color:var(--warm)}
+#destination,#gameSource{max-width:100%}
+#userGroup{overflow-wrap:anywhere}
+#importFields{justify-content:flex-start;gap:10px;margin-bottom:10px}
+@media(max-width:980px){
+.libraryPage #library{display:block}
+#userMenu,#source{margin-bottom:12px}
+#sourceCards{display:flex;overflow:auto}
+#sourceCards button{white-space:nowrap;width:auto;flex-shrink:0}
+#sourceCards button:nth-child(4){margin:0}
+#userMenu summary{margin:0;padding:10px;border:0}
+#newCollection{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:680px){
+.libraryRow{grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:6px}
+.libraryRow .outcome{grid-column:2;grid-row:1}
+.libraryRow .row{justify-content:flex-end}
+#userGames>.row{padding:12px}
+#gameSearch{width:100%}
+#toolbar select{margin-left:0}
+#source #toolbar>*{flex:auto}
+#source #reviewRange button{min-width:0}
+}
+
+
+.trainingPage header{margin-bottom:10px}
+.trainingPage #source{padding:7px 10px}
+.trainingPage #roadmap{grid-template-columns:minmax(0,1fr);margin:12px 0}
+.trainingPage #roadmap .lesson{order:-1;grid-template-columns:var(--boardRail) minmax(0,1fr);gap:var(--boardGap);align-items:start}
+.trainingPage #roadmap .lesson article{padding:14px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.trainingPage #roadmap .chessboard{max-width:none}
+
+.trainingPage #roadmap .instructions{min-width:0;overflow-wrap:anywhere}
+.trainingPage #roadmap .instructions .row{gap:6px}
+.trainingPage #roadmap .instructions button{max-width:100%}
+.trainingPage #roadmap .topics button{white-space:normal}
+.trainingPage #roadmap .lesson select{width:100%;min-width:0}
+.trainingPage main:fullscreen{overflow:auto;background:var(--paper);color:var(--text)}
+.trainingPage main:fullscreen header,.trainingPage main:fullscreen #toolbar>:not(#expandTraining){display:none}
+.trainingPage main:fullscreen #source{background:none;border:none;box-shadow:none;padding:0}
+.trainingPage main:fullscreen #toolbar{justify-content:flex-end}
+@media(min-width:771px){
+ .trainingPage #roadmap .lesson article:has(.trainingBoard){
+  padding:0;border:none;background:none;box-shadow:none;
+  grid-template-columns:var(--sideSize) minmax(0,1fr);
+  align-items:start;grid-template-rows:repeat(8,max-content) 1fr;column-gap:var(--boardGap)
+ }
+ .trainingPage #roadmap .lesson .practice:has(.trainingBoard){display:contents}
+ .trainingPage #roadmap .lesson .trainingBoard{grid-area:1/1/-1/2;position:sticky;top:12px}
+ .trainingPage #roadmap .lesson article:has(.trainingBoard)>:is(select,small,h2),
+ .trainingPage #roadmap .lesson .instructions{order:-1;grid-column:2}
+ .trainingPage #roadmap .lesson .instructions{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .trainingPage #roadmap .lesson .instructions>:not(button),.trainingPage #roadmap .instructions .primary{grid-column:1/-1}
+ .trainingPage #roadmap .lesson .instructions .row:empty{display:none}
+}
+@media(max-width:1050px){
+ .trainingPage #roadmap .lesson{grid-template-columns:minmax(0,1fr)}
+ .trainingPage #roadmap .topics{display:flex;flex-direction:row;overflow-x:auto;gap:6px}
+ .trainingPage #roadmap .topics button{flex:0 0 210px}
+
+ .trainingPage header .row{flex-wrap:wrap}
+}
+@media(max-width:620px){
+ .trainingPage #roadmap .topics button{flex-basis:175px}
+
+ .trainingPage #toolbar>*{min-width:0;max-width:100%}
+}
+.trainingPage #historyRow,.trainingPage #live,.trainingPage #import,.trainingPage #range,.trainingPage #rangeNote{display:none!important}
+.trainingPage #toolbar select{margin:0}
+.trainingPage #toolbar #reviewRange{margin-left:auto}
+#roadmap{display:grid;gap:14px;margin:16px 0}
+#roadmap article{display:grid;gap:12px;min-width:0;padding:clamp(14px,2vw,24px)}
+#roadmap .row{flex-wrap:wrap;justify-content:flex-start}
+#roadmap h2{font-size:25px}
+#roadmap .lesson{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.35fr);gap:16px}
+#roadmap .topics{display:flex;flex-direction:column;gap:6px}
+#roadmap .topics button{text-align:left;line-height:1.55}
+#roadmap .topics button small{display:block;color:inherit;font-weight:400}
+#roadmap p{line-height:1.65;max-width:82ch}
+#roadmap summary{cursor:pointer;color:var(--accent);font-weight:650}
+#roadmap details[open] summary{margin-bottom:10px}
+:is(#roadmap,#coachDrill,#grRetry) .chessboard{width:100%;cursor:pointer;user-select:none;touch-action:none}
+:is(#roadmap,#coachDrill,#grRetry) .legal:after{position:absolute;content:"";background:#173e3590;inset:34%;border-radius:50%;outline:1px solid white}
+:is(#roadmap .practice,#coachDrill){display:grid;gap:16px}
+:is(#roadmap,#coachDrill,#grRetry) .trainingBoard{align-self:start}
+:is(#roadmap,#coachDrill,#grRetry) .trainingMeter{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:#192522}
+:is(#roadmap,#coachDrill,#grRetry) .trainingFill{position:absolute;bottom:0;width:100%;background:#fffef4;transition:height .25s}
+:is(#roadmap,#coachDrill,#grRetry) .reversed .trainingFill{bottom:auto;top:0}
+:is(#roadmap,#coachDrill,#grRetry) .trainingGrade[data-best=true]{color:var(--accent)}
+:is(#roadmap,#coachDrill,#grRetry) .trainingGrade[data-best=false]{color:var(--warm)}
+:is(#roadmap,#coachDrill,#grRetry) .trainingGrade:empty{display:none}
+:is(#roadmap,#coachDrill,#grRetry) .instructions{display:flex;flex-direction:column;align-items:start;gap:10px}
+:is(#roadmap,#coachDrill,#grRetry) .instructions p{font-size:14px}
+#roadmap select{max-width:100%}
+#roadmap .phaseCard{display:grid;gap:5px}
+#roadmap .phaseCard strong{font-size:16px}
+#roadmap progress{height:8px}
+@media(max-width:850px){#roadmap .lesson{grid-template-columns:1fr}#roadmap .topics{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:620px){#roadmap .practice{grid-template-columns:1fr}#roadmap .topics button{font-size:13px;padding:8px}.trainingPage #toolbar #reviewRange{margin-left:0}}
+
+/* The evaluation bar sits outside the 64 squares. */
+:is(#roadmap,#coachDrill,#grRetry) .trainingBoard{position:relative;display:block;width:min(100%,var(--sideSize));justify-self:center}
+:is(#roadmap,#coachDrill,#grRetry) .trainingMeter{position:absolute;inset:0 auto 0 -10px;width:7px}
+:is(#roadmap .practice,#coachDrill){grid-template-columns:minmax(0,var(--sideSize)) minmax(205px,1fr);align-items:start}
+.chessboard{border-radius:12px;box-shadow:0 6px 18px #21382b14}
+.chessboard .sq b,.chessboard .sq i,.chessboard .sq em{pointer-events:none}
+.chessboard .sq .white{-webkit-text-stroke:.24cqw #1b322f}
+.practice .sq:has(b){cursor:grab}
+.practice .sq.drop{box-shadow:inset 0 0 0 5px #12694e}
+:is(#roadmap,#coachDrill,#grRetry) .sq.legal:after{background:#0a392a80;outline:none;pointer-events:none}
+:is(#roadmap,#coachDrill,#grRetry) .sq.capture:after{inset:7%;background:none;border:.8cqw solid #103a30aa}
+#wrap,.engineWrap{max-width:var(--sideSize)}
+main[data-replay=wide] #review{grid-template-columns:1fr 1fr minmax(300px,min(26%,calc(100% - 2 * var(--sideSize) - 92px)))}
+main[data-replay=pair] #review{grid-template-columns:repeat(2,minmax(0,1fr))}
+main[data-replay=pair] #review aside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+main[data-replay=stack] #review{display:flex;flex-direction:column}
+main[data-replay=stack] #review>*{width:100%;position:static}
+@media(max-width:770px){
+ .trainingPage #roadmap .lesson article{padding:0;border:none;background:none;box-shadow:none}
+ .trainingPage #roadmap .lesson article>:is(small,h2,select,.practice){order:-1}
+ :is(#roadmap .practice,#coachDrill){grid-template-columns:minmax(0,1fr)}
+ #review .left{padding-inline:0;border-inline:none}
+}
+#roadmap .completion,#roadmap .topics button[data-complete=true]:not(.active){color:var(--accent);background:var(--tint)}
+#roadmap .completion{padding:8px 12px;border-radius:9px;order:-3}
+#roadmap .advanceLesson{order:-2;background:var(--button);color:var(--on)}
+.instructions .finishGame{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--text);font-weight:600}
+.instructions .finishGame input{accent-color:var(--accent);width:18px;height:18px;padding:0;margin:0;cursor:pointer}
+#roadmap .finishGame{order:-1}
+#roadmap .nextPosition{order:-2;grid-column:1/-1;width:100%}
+#roadmap .instructions .finishGame,#roadmap .instructions .advanceLesson{grid-column:1/-1}
+#roadmap .instructions :is(.completion,.finishGame,.advanceLesson){width:100%}
+</style>
+<link rel="stylesheet" href="/game-review.css">
+<main>
+<header><h1><span>♞</span> <b id="pageName">Game analysis</b></h1><div class="row"><select id="theme" aria-label="Color theme"><option value="system">◐ System</option><option value="light">☀ Light</option><option value="dark">☾ Dark</option></select><a href="/roadmap" id="roadLink">Roadmap</a><a href="/user" id="userLink">User</a><a href="/study#mine">Practice my mistakes</a><a href="/">← Back to game</a></div></header>
+<button id="backLibrary" hidden>← My games</button>
+<div id="library"><div id="userMenu" hidden>
+<div id="sourceCards" aria-label="Game collections"></div>
+<details id="addGroup"><summary>New collection</summary><form id="newCollection">
+<input id="collectionName" aria-label="Collection name" maxlength="80" placeholder="Caro-Kann losses" required>
+<button>Create collection</button>
+</form></details>
+</div>
+<dialog id="editor">
+<form id="editForm">
+<h2>Organize game</h2>
+<label>Game title<input id="editTitle" maxlength="80" placeholder="Optional title"></label>
+<h3>Collections</h3><div id="editChoices"></div>
+<button type="button" id="viewText">View PGN</button>
+<p role="status" id="editNote"></p>
+<div class="row"><button type="button" id="cancelEdit">Cancel</button><button class="primary" id="applyEdit">Save changes</button></div>
+</form></dialog>
+<div id="source">
+<div class="row" id="toolbar"><button id="live">Analyze current game</button><button id="import">Import PGN</button>
+<select id="depth" aria-label="Analysis strength"><option value="fast">Quick analysis</option><option value="deep">Deep analysis</option></select></div>
+<div class="row" id="historyRow"><label for="gameSource">Source</label>
+<select id="gameSource"><option value="all">All games</option><option value="offline">Local games</option><option value="online">Online games</option></select>
+<label for="saved">Saved games</label>
+<select id="saved" disabled></select><button id="openSaved" disabled>Open</button><button id="savedPgn" disabled>View PGN</button>
+<small id="savedCount"></small></div>
+<div class="row" id="reviewRange">
+<label for="range" hidden>Pattern review</label>
+<select id="range"><option value="5">Last 5</option><option value="10">Last 10</option><option value="all">All games</option><option value="custom">Custom</option></select>
+<label id="customLabel" hidden>Last <input id="customGames" type="number" inputmode="numeric" min="1" step="1" value="1" required> games</label>
+<small id="rangeNote" aria-live="polite"></small>
+<button id="patterns" class="primary" disabled>Analyze games</button></div>
+<div id="paste" hidden><textarea id="pgn" aria-label="Game PGN" placeholder="Paste a Chess.com or Lichess PGN including moves. For multiple games, include each game’s Event, White and Black headers."></textarea>
+<div class="row" id="importFields"><label for="destination">Save to</label><select id="destination"><option value="">Online games only</option></select>
+<input maxlength="80" id="gameTitle" placeholder="Optional game title" aria-label="Game title"></div>
+<div class="row"><label for="myColor">I played</label><select id="myColor"></select>
+<button id="savePGN" class="primary">Save online game</button><button id="load">Analyze only</button></div>
+<small id="importNote" role="status"></small></div>
+</div>
+<article id="userGames" hidden>
+<div class="row"><h2 id="userGroup"></h2><small id="userTotal"></small>
+<input id="gameSearch" type="search" placeholder="Search this list" aria-label="Search games"></div>
+<div id="gameRows"></div></article>
+</div>
+<div class="row"><p role="status" id="status"></p><button id="stop" hidden>Stop analysis</button></div>
+<progress id="progress" hidden></progress>
+<div id="roadmap" hidden></div>
+<details id="report" hidden><summary id="reportTitle"></summary><details id="coachPanel"><summary>Personal coach · Tips and puzzles</summary><article id="personalCoach">
+<div class="row">
+<label>Prepare <select id="coachMode"><option value="both">Tips and puzzles</option><option value="tips">Tips only</option><option value="puzzles">Puzzles only</option></select></label>
+<label id="drillCountLabel">Puzzles <select id="drillCount"><option>1</option><option selected>3</option><option>5</option><option>10</option></select></label>
+<label>Coach <select id="coachProvider"><option value="">Local Stockfish</option></select></label>
+<select id="coachModel" aria-label="Chat model" hidden></select>
+<label id="coachTokensLabel" hidden>Max tokens <input id="coachMaxTokens" type="number" min="100" max="65536" step="100" value="10000" style="width:92px"></label>
+<button id="coachRefresh" hidden>Refresh models</button>
+</div>
+<textarea id="coachFocus" hidden maxlength="300" placeholder="Optional focus, e.g. Why do I lose material after castling? Give me defensive puzzles." aria-label="Optional coaching question"></textarea>
+<small id="coachPrivacy"></small>
+<div class="row"><button class="primary" id="prepareCoach">Prepare practice</button><span role="status" id="coachStatus"></span></div>
+<p id="coachSummary" hidden></p>
+<div id="coachTips" class="phaseGrid"></div>
+<div id="coachDrill" class="practice" hidden>
+</div></article>
+</details><div id="reportBody"></div></details>
+<section id="review" hidden>
+<nav id="reviewModes" aria-label="Analysis mode">
+<button id="deepMode" class="active" aria-pressed="true">Deep Analysis</button>
+<button id="guidedMode" aria-pressed="false">Game Review</button>
+<small id="modeStatus" role="status"></small>
+</nav>
+<div id="scores" role="group" aria-label="Game accuracy"></div>
+<div id="guidedReview" hidden>
+<article id="grStats"></article>
+<div id="grStage">
+<div class="row"><strong id="grPosition"></strong><button id="grFlip">↕ Flip</button></div>
+<div class="engineWrap"><div id="grBoard" class="chessboard" aria-label="Game review board"></div>
+<svg id="grArrow" viewBox="0 0 800 800" aria-hidden="true"></svg></div>
+<nav aria-label="Move navigation"><button id="grBack">← Back</button>
+<select id="grMoves" aria-label="Jump to a move"></select><button id="grNext">Next →</button></nav>
+</div>
+<article id="grCoach"></article>
+<div id="grRetry" class="practice" hidden></div>
+</div>
+<div class="left">
+<div class="row" id="gameHeading"><h2>Game replay</h2><button id="flip">↕ Flip both</button></div>
+<div id="turn"></div>
+<div id="wrap"><div id="bar" hidden><div id="fill"></div></div><div class="arena"><div class="chessboard" id="board" aria-label="Actual game position"></div></div></div>
+<nav aria-label="Game moves"><button id="first">Start</button><button id="prev" aria-label="Previous game move">←</button><button id="autoplay" class="primary">▶ Replay</button><button id="next" aria-label="Next game move">→</button><button id="last">End</button></nav>
+<div id="meterRow"><label><input type="checkbox" id="meter" autocomplete="off"> Evaluation bar <strong id="barValue"></strong></label><small id="counter"></small></div>
+<div id="caption" aria-live="polite"></div>
+</div>
+<div class="left">
+<div class="row" id="engineHeading"><h2>Stockfish</h2><label><input id="autoLine" type="checkbox"> Auto preview</label></div>
+<div id="lineStatus" aria-live="polite"></div>
+<div class="engineWrap"><div class="chessboard" id="engineBoard" aria-label="Stockfish variation"></div><svg id="arrow" viewBox="0 0 800 800"></svg></div>
+<nav aria-label="Stockfish moves" id="engineControls"><button id="backLine" aria-label="Previous variation move">←</button><button id="playLine" class="primary">▶ Play line</button><button id="nextLine" aria-label="Next variation move">→</button><button id="resetLine">Return</button></nav>
+<div id="tabs"><button data-tab="best">Best alternative</button><button data-tab="response">Best reply</button></div>
+<div id="steps"></div><p class="muted" id="tip"></p>
+</div>
+<aside>
+<article>
+<div class="row"><h2 id="title"></h2><span id="grade"></span></div>
+<p id="moveAccuracy"></p><p id="swing"></p><strong id="replacement"></strong>
+</article>
+<article>
+<div class="row"><strong>Advantage</strong><small>White above · Black below</small></div>
+<svg id="chart" viewBox="0 0 400 82" preserveAspectRatio="none" aria-label="Evaluation history"></svg>
+
+</article>
+<article>
+<div id="filters" class="row"><select id="side" aria-label="Side"><option value="all">Both sides</option><option value="0">White</option><option value="1">Black</option></select>
+<select id="filter" aria-label="Move category"><option value="all">All moves</option><option value="errors">All errors</option><option>Blunder</option><option>Mistake</option><option>Inaccuracy</option><option>Missed mate</option><option>Allows mate</option><option>Best</option><option>Good</option></select></div>
+<div class="cols"><b>Played</b><span>Verdict</span><b>Best</b></div><div id="list"></div>
+<details><summary>How scoring works</summary><small>Accuracy is the mean of exponential scores based on estimated winning-chance loss. Drops of 5, 10 and 20 percentage points mark inaccuracies, mistakes and blunders. Forced mates are flagged separately. Estimates vary with search depth and differ from Chess.com ratings. The optional bar follows the actual game. Stockfish previews run on the second board and return to the selected game position.</small></details>
+</article>
+</aside></section>
+</main>
+<script src="/board-layout.js"></script>
+<script src="/notices.js"></script>
+<script src="/roadmap.js"></script>
+<script src="/game-review.js"></script>
+<script>
+const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('[data-tab]')]
+const errors=['Inaccuracy','Mistake','Blunder','Missed mate','Allows mate']
+let id,game,rows=[],players=[],total=0,index=0,detail,tab='best',step=-1,flip=false,run=0,request=0
+let gameToken=0,lineToken=0,playing=false,linePlaying=false,pending=false,autoPending=false
+const cache=new Map()
+const num=i=>Math.floor(i/2)+(game?.first||1)+(i%2?'…':'.')
+const fmt=v=>Math.abs(v)===100000?'Mate':Math.abs(v)>90000?(v<0?'−':'+')+'M'+(100000-Math.abs(v)):(v>0?'+':'')+(v/100).toFixed(2)
+const lead=v=>Math.abs(v)<35?'Balanced':(v>0?'White':'Black')+(Math.abs(v)>90000?' has mate':' ahead')
+const tone=g=>['Best','Good'].includes(g)?'good':['Mistake','Inaccuracy'].includes(g)?'warn':'bad'
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+async function api(op,data){
+ const response=await fetch('/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...data})})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||'Tempo could not complete the request. Refresh and try again.')
+ if(result.error)throw Error(result.error)
+ return result
+}
+function pause(){gameToken++;playing=false;$('autoplay').textContent='▶ Replay'}
+function pauseLine(){lineToken++;linePlaying=false;autoPending=false;$('playLine').textContent='▶ Play line'}
+function stop(){run++;$('stop').hidden=true;$('progress').hidden=true}
+async function scan(pgn,focus=0,preview=false,openGuided=false){
+ focusReview()
+ guided.reset()
+ inSeries=false
+ $('report').open=false
+ pause();pauseLine();stop();request++;cache.clear()
+ const token=run
+ rows=[];index=0;detail=null
+ $('review').hidden=true;$('stop').hidden=false
+ $('status').textContent='Reading game and evaluating moves…'
+ $('paste').hidden=true
+ $('side').value=$('filter').value='all'
+ try{
+  let data=await api('analyze',{pgn,deep:$('depth').value==='deep'})
+  if(token!==run)return
+  id=data.id;players=data.players;total=data.total;game=data.game
+  if(!game)throw Error('Restart Tempo to load the two-board analyzer.')
+  const imported=saved.find(e=>e.source==='online'&&e.pgn===pgn)
+  flip=imported?imported.color==='Black':players[1]==='You';$('bar').classList.toggle('flip',flip)
+  $('progress').max=total;$('progress').hidden=false
+  do{
+   if(token!==run)return
+   rows.push(...data.rows)
+   $('progress').value=rows.length
+   $('status').textContent='Stockfish · '+rows.length+' / '+total+' moves reviewed'
+   $('review').hidden=false
+   if(rows.length===data.rows.length){
+    select(Math.min(focus,total-1),preview)
+    if(trainingPage)$('review').scrollIntoView({block:'start'})
+   }
+   else if(!playing&&index>=0&&!detail&&!pending&&rows[index])loadLine()
+   stats();summary();meter()
+   if(rows.length===total){guided.ready(openGuided);break}
+   data=await api('scan',{id,index:rows.length})
+  }while(true)
+  $('status').textContent=players.join(' vs ')
+ }catch(e){if(token===run){$('status').textContent=e.message;notify('Analysis stopped',e.message,'error','analysis')}}
+ finally{if(token===run)stop()}
+}
+function stats(){
+ $('scores').replaceChildren()
+ players.forEach((name,c)=>{
+  const moves=rows.filter(r=>r.i%2===c),card=document.createElement('div')
+  const label=document.createElement('span')
+  label.textContent=(c?'Black':'White')+' accuracy · '+name
+  label.title=label.textContent
+  const acc=document.createElement('strong')
+  acc.textContent=moves.length?(moves.reduce((s,r)=>s+r.accuracy,0)/moves.length).toFixed(1)+'%':'—'
+  const small=document.createElement('small')
+  const count=moves.filter(r=>errors.includes(r.grade)).length
+  small.textContent=moves.length?(rows.length<total?'So far · ':'')+moves.length+(moves.length===1?' move':' moves')+' · '+count+(count===1?' error':' errors'):'No moves analyzed yet'
+  card.append(label,acc,small);$('scores').append(card)
+ })
+ graph();list()
+}
+function graph(){
+ const points=[rows[0].before,...rows.map(r=>r.after)].map((v,i)=>[i*400/total,41-38*Math.tanh(v/380)])
+ const path=points.map(p=>p.join(',')).join(' ')
+ $('chart').innerHTML='<path d="M0 41 H400" stroke="#92a89f"/><polygon fill="#91b4a5" opacity=".55" points="0,41 '+path+' '+points.at(-1)[0]+',41"/><polyline fill="none" stroke="#155a49" stroke-width="2" points="'+path+'"/><path stroke="#bd5532" stroke-width="2" d="M'+((index+1)*400/total)+' 0v82"/>'
+}
+function list(){
+ const box=$('list'),y=box.scrollTop
+ box.replaceChildren()
+ for(const [i,m] of game.moves.entries()){
+  const r=rows[i]||{i,played:m.label,grade:'…',best:'—'}
+  const f=$('filter').value
+  if($('side').value!=='all'&&r.i%2!==Number($('side').value))continue
+  if(f==='errors'?!errors.includes(r.grade):f!=='all'&&f!==r.grade)continue
+  const b=document.createElement('button')
+  b.className='item'+(index===r.i?' current':'')
+  b.innerHTML='<b>'+num(r.i)+' '+r.played+'</b><span class="'+(rows[i]?tone(r.grade):'muted')+'">'+r.grade+'</span><b>'+r.best+'</b>'
+  b.onclick=()=>select(r.i)
+  box.append(b)
+ }
+ if(!box.children.length)box.textContent='No matching moves yet.'
+ box.scrollTop=y
+}
+function summary(){
+ const r=rows[index]
+ $('title').textContent=index<0?'Starting position':num(index)+' '+game.moves[index].label
+ $('grade').textContent=r?r.grade:index<0?'':'Pending'
+ $('grade').className=r?tone(r.grade):''
+ $('moveAccuracy').textContent=r?'Move accuracy · '+r.accuracy.toFixed(1)+'%':''
+ $('swing').textContent=r?lead(r.before)+' ('+fmt(r.before)+') → '+lead(r.after)+' ('+fmt(r.after)+')':''
+ $('replacement').textContent=!r?'':r.grade==='Best'?'Stockfish also chose '+r.best:'Stockfish prefers '+r.best+' over '+r.played
+}
+function meter(){
+ const score=index<0?rows[0]?.before:rows[index]?.after
+ $('bar').hidden=!$('meter').checked||score==null
+ $('barValue').textContent=$('bar').hidden?'':fmt(score)
+ if(score==null)return
+ $('fill').style.height=(50+48*Math.tanh(score/450))+'%'
+ $('bar').title=lead(score)+' · '+fmt(score)
+}
+function select(i,auto=true,fromReplay=false){
+ if(!fromReplay)pause()
+ pauseLine();request++;pending=false
+ const animate=i===index+1
+ index=i;step=-1;detail=null;tab='best'
+ autoPending=auto&&$('autoLine').checked
+ showGame(animate)
+ // An automatic preview starts before the played move. Keep that frame stable
+ // while fetching its continuation instead of briefly showing the move twice.
+ showLine(false,autoPending&&i>=0&&!!rows[i]&&!fromReplay)
+ summary();graph();list()
+ const el=$('list').querySelector('.current')
+ if(el)$('list').scrollTop+=el.getBoundingClientRect().top-$('list').getBoundingClientRect().top
+ if(!fromReplay&&i>=0&&rows[i])loadLine()
+}
+async function loadLine(){
+ const token=++request,i=index
+ pending=true
+ try{
+  const d=cache.get(i)||await api('detail',{id,index:i,previewOnly:true})
+  if(token!==request)return
+  cache.set(i,d);detail=d;pending=false
+  if(autoPending&&$('autoLine').checked&&lineMoves().length)playLine()
+  else showLine(false,step<0&&!autoPending)
+ }catch(e){
+  if(token===request){pending=false;showLine();$('tip').textContent=e.message}
+ }
+}
+function point(s,reverse=flip){
+ const a='abcdefgh'.indexOf(s[0]),b=8-Number(s[1])
+ return [50+100*(reverse?7-a:a),50+100*(reverse?7-b:b)]
+}
+function arrow(m,color,reverse=flip){
+ const [x,y]=point(m,reverse),[a,b]=point(m.slice(2),reverse),angle=Math.atan2(b-y,a-x)*180/Math.PI,len=Math.hypot(b-y,a-x)
+ return '<g transform="translate('+x+' '+y+') rotate('+angle+')" opacity=".85" fill="'+color+'"><path d="M18 0H'+(len-36)+'" stroke="'+color+'" stroke-width="13" stroke-linecap="round"/><path d="M'+(len-47)+' -22l44 22 -44 22Z"/></g>'
+}
+function paint(board,position,last,animate,reverse=flip){
+ // Keep squares and unchanged pieces mounted during replay and async analysis.
+ const rebuild=board.children.length!==64||board.reversed!==reverse
+ if(rebuild){
+  const cells=Array.from({length:64},(_,i)=>{
+   const square=reverse?63-i:i
+   const s='abcdefgh'[square%8]+(8-Math.floor(square/8))
+   const cell=document.createElement('div')
+   cell.dataset.sq=s
+   cell.className='sq'+((i%8+Math.floor(i/8))%2?' dark':'')
+   if(i%8===0)cell.innerHTML='<i>'+s[1]+'</i>'
+   if(i>=56)cell.innerHTML+='<em>'+s[0]+'</em>'
+   return cell
+  })
+  board.replaceChildren(...cells)
+  board.reversed=reverse
+ }
+ const moved=last&&board.querySelector('[data-sq="'+last.move.slice(0,2)+'"]')?.dataset.piece
+ for(const cell of board.children){
+  const s=cell.dataset.sq,p=position[s]
+  cell.classList.toggle('last',!!last?.move.includes(s))
+  cell.classList.remove('sel','legal','capture','drop','check')
+  if(cell.dataset.piece===p)continue
+  cell.dataset.piece=p
+  cell.style.zIndex=''
+  cell.querySelector('b')?.remove()
+  if(p!=='.'){
+   const piece=document.createElement('b')
+   piece.className=p===p.toUpperCase()?'white':''
+   piece.textContent='♚♛♜♝♞♟'['kqrbnp'.indexOf(p.toLowerCase())]
+   cell.append(piece)
+  }
+ }
+ if(animate&&last&&!rebuild&&moved&&moved!=='.'&&position[last.move.slice(0,2)]==='.'){
+  const shifts=[last.move]
+  const rook={e1g1:'h1f1',e1c1:'a1d1',e8g8:'h8f8',e8c8:'a8d8'}[last.move]
+  if(rook&&last.label.startsWith('O-O'))shifts.push(rook)
+  for(const m of shifts){
+   const [x,y]=point(m,reverse),[a,b]=point(m.slice(2),reverse),piece=board.querySelector('[data-sq="'+m.slice(2,4)+'"] b')
+   if(!piece)continue
+   const cell=piece.parentElement
+   cell.style.zIndex=2
+   const motion=piece.animate([{transform:'translate('+(x-a)+'%,'+(y-b)+'%)'},{transform:'none'}],{duration:210,easing:'ease-out'})
+   motion.onfinish=()=>{if(piece.parentElement===cell)cell.style.zIndex=''}
+  }
+ }
+}
+function currentBoard(){return game.moves[index]?.board||game.start}
+function showGame(animate=false){
+ const last=game.moves[index],next=game.moves[index+1]
+ paint($('board'),currentBoard(),last,animate)
+ $('turn').textContent=last?num(index)+' '+last.label+' · '+players[index%2]:'Starting position'
+ $('counter').textContent=(index+1)+' / '+total+' moves'
+ $('caption').textContent=next?'Next in the game · '+num(index+1)+' '+next.label+' by '+players[(index+1)%2]:'End of recorded game'
+ $('first').disabled=$('prev').disabled=index<0
+ $('last').disabled=$('next').disabled=index===total-1
+ meter()
+}
+function lineMoves(){
+ if(!detail)return []
+ return tab==='best'?detail.best:detail.response.slice(1)
+}
+function showLine(animate=false,keepPosition=false){
+ const line=lineMoves(),last=line[step-1],next=line[step]
+ const before=tab==='best',start=index+(before?0:1)
+ const base=before&&detail?detail.board:currentBoard()
+ const onGame=step<0
+ const move=game.moves[index]
+ if(!keepPosition)paint($('engineBoard'),onGame?currentBoard():last?.board||base,onGame?move:last,animate)
+ $('arrow').innerHTML=next?arrow(next.move,step%2?'#d35322':'#007558'):''
+ const ready=!!detail&&line.length>0
+ $('lineStatus').textContent=playing?'Following game replay':index<0?'Choose a move':!detail?
+  (rows[index]?'Loading line…':'Waiting for evaluation'):onGame?'Game position · '+num(index)+' '+move.label:
+  (last?num(start+step-1)+' '+last.label+' · '+((start+step-1)%2?'Black':'White')+' · '+step+' / '+line.length:(before?'Before ':'After ')+num(index)+' '+move.label)
+ $('tip').textContent=playing?'Pause the replay to compare this move.':index<0?'Advance one move to compare it with Stockfish.':!detail?'':last?last.why:
+  !ready?'The game ends with this move.':before?
+  'Before '+move.label+' · Stockfish recommends '+line[0].label+' for '+players[index%2]+'.':
+  'After '+move.label+' · Stockfish recommends '+line[0].label+' for '+players[start%2]+'.'
+ tabs.forEach(b=>{
+  b.classList.toggle('active',b.dataset.tab===tab)
+  b.disabled=!detail||playing||(b.dataset.tab==='response'&&detail.response.length<2)
+ })
+ $('steps').replaceChildren()
+ line.forEach((s,j)=>{
+  const btn=document.createElement('button')
+  btn.textContent=num(start+j)+' '+s.label
+  btn.classList.toggle('active',j+1===step)
+  btn.onclick=()=>jumpLine(j+1)
+  $('steps').append(btn)
+ })
+ $('playLine').disabled=!ready
+ $('backLine').disabled=!ready||step<=0
+ $('nextLine').disabled=!ready||step===line.length
+ $('resetLine').disabled=onGame
+}
+function jumpLine(n){
+ if(!detail)return
+ pauseLine()
+ const animate=n===step+1&&n>0
+ step=Math.max(-1,Math.min(n,lineMoves().length));showLine(animate)
+}
+async function playLine(){
+ if(!detail||playing||!lineMoves().length)return
+ if(linePlaying){pauseLine();return}
+ const token=++lineToken
+ if(step<0||step>=lineMoves().length)step=0
+ autoPending=false;linePlaying=true;$('playLine').textContent='Pause';showLine()
+ while(step<lineMoves().length){
+  await wait(step===0?800:1150)
+  if(token!==lineToken)return
+  step++;showLine(true)
+ }
+ await wait(1400)
+ if(token===lineToken)jumpLine(-1)
+}
+$('playLine').onclick=playLine
+$('resetLine').onclick=()=>jumpLine(-1)
+$('backLine').onclick=()=>jumpLine(step-1)
+$('nextLine').onclick=()=>jumpLine(step<0?1:step+1)
+$('autoLine').checked=localStorage.getItem('tempo.autoLine')==='on'
+$('autoLine').onchange=()=>{
+ localStorage.setItem('tempo.autoLine',$('autoLine').checked?'on':'off')
+ if(!$('autoLine').checked){autoPending=false;jumpLine(-1)}
+}
+tabs.forEach(b=>b.onclick=()=>{
+ if(!detail)return
+ tab=b.dataset.tab;jumpLine(0)
+ if($('autoLine').checked)playLine()
+})
+$('chart').onclick=e=>{
+ if(!rows.length)return
+ const rect=$('chart').getBoundingClientRect()
+ select(Math.max(-1,Math.min(rows.length-1,Math.round(total*(e.clientX-rect.left)/rect.width)-1)))
+}
+$('prev').onclick=()=>select(index-1)
+$('next').onclick=()=>select(index+1)
+$('first').onclick=()=>select(-1,false)
+$('last').onclick=()=>select(total-1)
+$('autoplay').onclick=async()=>{
+ if(playing){select(index,false);return}
+ const token=++gameToken
+ playing=true;$('autoplay').textContent='Pause'
+ select(index===total-1?-1:index,false,true)
+ while(index<total-1){
+  await wait(1050)
+  if(token!==gameToken)return
+  select(index+1,false,true)
+ }
+ select(index,false)
+}
+$('side').onchange=$('filter').onchange=list
+$('flip').onclick=()=>{flip=!flip;$('bar').classList.toggle('flip',flip);showGame();showLine()}
+$('meter').checked=localStorage.getItem('tempo.meter')==='yes'
+$('meter').onchange=()=>{localStorage.setItem('tempo.meter',$('meter').checked?'yes':'no');meter()}
+$('import').onclick=()=>{$('paste').hidden=!$('paste').hidden;if(!$('paste').hidden)$('pgn').focus()}
+$('load').onclick=()=>{if(!$('pgn').value.trim())return $('status').textContent='Paste a PGN first.';scan($('pgn').value)}
+$('live').onclick=()=>scan('')
+$('stop').onclick=()=>{stop();$('status').textContent=inSeries?'Recent game review stopped.':'Stopped · '+rows.length+' moves reviewed'}
+let saved=[],seriesGames=[],inSeries=false
+const percent=n=>n==null?'—':n.toFixed(1)+'%'
+const userPage=location.pathname==='/user'
+const trainingPage=location.pathname==='/roadmap'
+tempoBoardLayout()
+window.addEventListener('resize',()=>tempoBoardLayout())
+document.addEventListener('fullscreenchange',()=>tempoBoardLayout())
+const sourceKey=trainingPage?'tempo.trainingSource':userPage?'tempo.userSource':'tempo.gameSource'
+const baseSources={all:'All games',offline:'Local games',online:'Online games'}
+let sections=[],editing=null
+$('toolbar').append($('reviewRange'))
+$('backLibrary').onclick=()=>{
+ pause();pauseLine();stop();request++;resetCoach()
+ guided.reset()
+ $('report').hidden=$('review').hidden=$('backLibrary').hidden=true
+ $('library').hidden=false
+ $('status').textContent=''
+}
+function focusReview(){
+ if(!userPage)return
+ $('library').hidden=true
+ $('backLibrary').hidden=false
+ $('backLibrary').textContent='← '+sourceName()
+ window.scrollTo(0,0)
+}
+$('viewText').onclick=()=>{
+ $('editor').close()
+ $('saved').value=saved.indexOf(editing)
+ $('savedPgn').click()
+ $('paste').scrollIntoView({block:'nearest'})
+}
+if(trainingPage){
+ document.body.classList.add('trainingPage')
+ document.title='Training roadmap · Tempo'
+ $('pageName').textContent='Training roadmap'
+ $('roadLink').href='/analyze'
+ $('roadLink').textContent='Analyze'
+ $('toolbar').prepend($('gameSource'))
+ if(document.fullscreenEnabled){
+  const expand=put($('toolbar'),'button','Full screen')
+  expand.id='expandTraining'
+  expand.onclick=async()=>{
+   try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.querySelector('main').requestFullscreen()
+   }catch{ $('status').textContent='Full screen is unavailable in this browser.' }
+  }
+  document.addEventListener('fullscreenchange',()=>{
+   expand.textContent=document.fullscreenElement?'Exit full screen':'Full screen'
+   if(document.fullscreenElement)document.fullscreenElement.scrollTop=0
+  })
+ }
+ $('range').add(new Option('Recent 20','20'))
+ $('range').value='20'
+ $('depth').onchange=()=>{if(saved.length)reviewRecent()}
+}
+if(userPage){
+ document.body.classList.add('libraryPage')
+ document.title='User · My games · Tempo'
+ $('pageName').textContent='My games'
+ $('userLink').href='/analyze'
+ $('userLink').textContent='Analyze'
+ $('historyRow').hidden=true
+ $('userMenu').hidden=$('userGames').hidden=false
+ $('live').hidden=false
+}
+function sourceName(){return $('gameSource').selectedOptions[0]?.textContent||'All games'}
+function setSources(data,source){
+ sections=data.collections
+ const picker=$('gameSource'),destination=$('destination')
+ picker.replaceChildren()
+ destination.replaceChildren(new Option('Online games only',''))
+ $('sourceCards').replaceChildren()
+ for(const [key,label] of [...Object.entries(baseSources),...sections.map(c=>['collection:'+c.id,c.title])]){
+  picker.add(new Option(label,key))
+  if(key.startsWith('collection:'))destination.add(new Option('Online games + '+label,key))
+  if(userPage){
+   const card=put($('sourceCards'),'button','')
+   put(card,'span',label)
+   put(card,'strong',String(data.counts[key]))
+   card.setAttribute('aria-pressed',String(key===source))
+   card.onclick=()=>{picker.value=key;changeSource()}
+  }
+ }
+ picker.value=source
+ if(!picker.value)picker.value='all'
+ destination.value=source.startsWith('collection:')?source:''
+ $('userGroup').textContent=sourceName()
+}
+function renderGames(){
+ if(!userPage)return
+ const query=$('gameSearch').value.trim().toLowerCase()
+ const box=$('gameRows')
+ box.replaceChildren()
+ let count=0
+ saved.forEach((entry,i)=>{
+  const groups=sections.filter(c=>entry.collections.includes(c.id)).map(c=>c.title)
+  const opponent=entry.opponent||(entry.level==='chat'?'ChatGPT':'Stockfish · '+entry.level)
+  const origin=entry.source==='online'?'Online':'Local'
+  const summary=[entry.date,origin,entry.color,entry.opening,entry.result,opponent,...groups]
+  if(![entry.title,...summary].join(' ').toLowerCase().includes(query))return
+  count++
+  const row=put(box,'div','','libraryRow')
+  const info=put(row,'div','')
+  const label=entry.title||opponent
+  put(info,'strong',label).title=label
+  put(info,'span',[origin,entry.color,entry.opening].join(' · '),'muted')
+  const side=entry.color==='White'?'1-0':entry.color==='Black'?'0-1':''
+  const result=entry.result.startsWith('White wins')?'1-0':entry.result.startsWith('Black wins')?'0-1':entry.result
+  const outcome=entry.gameId===0&&result==='Unfinished'?'Current':
+   result.startsWith('Draw')||result==='1/2-1/2'?'Draw':
+   side&&['1-0','0-1'].includes(result)?(side===result?'Win':'Loss'):result
+  put(row,'small',entry.date.replaceAll('.','-'))
+  put(row,'span',outcome,'outcome '+(outcome==='Win'?'win':outcome==='Loss'?'loss':'')).title=entry.result
+  const actions=put(row,'div','','row')
+  put(actions,'button','Organize').onclick=()=>editGame(entry)
+  put(actions,'button','Analyze →','openOne').onclick=()=>{
+   $('saved').value=i
+   scan(entry.pgn)
+
+  }
+ })
+ if(!count)put(box,'p',query?'No matching games.':$('gameSource').value==='offline'?'Play a game in Tempo to see it here.':'No games yet. Import a PGN or use Organize on a saved game.','muted')
+ $('userTotal').textContent=query?count+' of '+saved.length:String(count)
+}
+$('gameSearch').oninput=renderGames
+$('newCollection').onsubmit=async e=>{
+ e.preventDefault()
+ const field=$('collectionName')
+ try{
+  const result=await api('createCollection',{title:field.value})
+  const key='collection:'+result.id
+  $('gameSource').add(new Option(field.value.trim(),key))
+  $('gameSource').value=key
+  field.value=''
+  $('addGroup').open=false
+  await changeSource()
+  notify('Collection created','Use Organize on a saved game or paste a PGN here.')
+ }catch(error){notify('Could not create collection',error.message,'error','collection')}
+}
+function editGame(entry){
+ editing=entry
+ $('editTitle').value=entry.title
+ $('editNote').textContent=''
+ const choices=$('editChoices')
+ choices.replaceChildren()
+ if(!sections.length)put(choices,'p','Create a collection above to group your games.','muted')
+ for(const item of sections){
+  const label=put(choices,'label','')
+  const check=put(label,'input','')
+  check.type='checkbox';check.value=item.id;check.checked=entry.collections.includes(item.id)
+  label.append(item.title)
+ }
+ $('editor').showModal()
+}
+$('cancelEdit').onclick=()=>$('editor').close()
+$('editForm').onsubmit=async e=>{
+ e.preventDefault()
+ const collections=[...$('editChoices').querySelectorAll('input:checked')].map(el=>Number(el.value))
+ $('applyEdit').disabled=true
+ try{
+  await api('organizeGame',{gameId:editing.gameId,fen:editing.fen,title:$('editTitle').value,collections})
+  $('editor').close()
+  await changeSource()
+  notify('Game updated','Your title and collections were saved.')
+ }catch(error){$('editNote').textContent=error.message}
+ finally{$('applyEdit').disabled=false}
+}
+
+function gameLabel(e,i){
+ return '#'+(i+1)+' · '+(e.title?e.title+' · ':'')+(e.source==='online'?'Online vs '+e.opponent:'Local')+' · '+e.date+' · '+e.color+' · '+e.opening+' · '+e.result
+}
+function updateRange(){
+ const choice=$('range').value,custom=choice==='custom'
+ $('customLabel').hidden=!custom
+ const n=custom?Number($('customGames').value):choice==='all'?saved.length:Number(choice)
+ const valid=Number.isSafeInteger(n)&&n>=1&&(!custom||n<=saved.length)
+ const count=Math.min(n,saved.length)
+ $('patterns').disabled=!saved.length||!valid
+ $('rangeNote').textContent=!saved.length?'No games in this source.':!valid?
+  'Enter a whole number from 1 to '+saved.length+'.':
+  $('gameSource').selectedOptions[0].textContent+' · Includes unfinished games. Drills excluded.'
+ $('patterns').textContent=valid&&saved.length?'Analyze '+count+(count===1?' game':' games'):'Analyze games'
+ if(trainingPage){$('patterns').textContent='Refresh plan';$('patterns').disabled=false}
+ return valid&&saved.length?(choice==='all'?'all':n):null
+}
+$('range').onchange=updateRange
+$('customGames').oninput=updateRange
+function historyOptions(games){
+ saved=games
+ renderGames()
+ $('saved').replaceChildren()
+ if(!saved.length)$('saved').append(new Option('No games in this source',''))
+ saved.forEach((entry,i)=>$('saved').append(new Option(gameLabel(entry,i),i)))
+ for(const key of ['saved','openSaved','savedPgn','patterns'])$(key).disabled=!saved.length
+ $('savedCount').textContent=saved.length+' saved · '+($('gameSource').value==='online'?'latest played first':'current first, then latest saved')
+ $('customGames').max=String(saved.length)
+ $('customGames').value=String(Math.max(1,Math.min(5,saved.length)))
+ updateRange()
+}
+let importBatch=[],historyVersion=0
+function readPaste(){
+ const text=$('pgn').value.trim()
+ const chunks=text.split(/(?=^\[Event\s+")/m).map(x=>x.trim()).filter(Boolean)
+ importBatch=chunks.map(pgn=>{
+  const names=['White','Black'].map(k=>pgn.match(new RegExp('^\\['+k+'\\s+"([^"]+)"','m'))?.[1]||'')
+  return {pgn,names}
+ })
+ const picker=$('myColor'),first=importBatch[0]?.names||['','']
+ const multiple=importBatch.length>1
+ $('gameTitle').hidden=multiple
+ picker.replaceChildren(new Option(multiple?'Choose your username':'Choose your color',''))
+ first.forEach((name,index)=>{
+  if(multiple&&(!name||!importBatch.every(g=>g.names.filter(x=>x.toLowerCase()===name.toLowerCase()).length===1)))return
+  picker.add(new Option(multiple?name:['White','Black'][index]+(name?' · '+name:''),index?'b':'w'))
+ })
+ const remembered=localStorage.getItem('tempo.onlineUser')
+ if(remembered){
+  const match=first.findIndex(n=>n.toLowerCase()===remembered)
+  if(match>=0)picker.value=match?'b':'w'
+ }
+ $('load').disabled=multiple
+ $('savePGN').disabled=!text
+ $('savePGN').textContent=multiple?'Save '+importBatch.length+' games':'Save online game'
+ $('importNote').textContent=multiple?(picker.options.length===1?'No player found in every game. Paste games separately.':'Your color is matched by username in each game.'):'Choose your side to save. Analyze only leaves the PGN unsaved.'
+}
+$('pgn').oninput=readPaste
+$('savePGN').onclick=async()=>{
+ const side=$('myColor').value,batch=importBatch
+ if(!side||!batch.length){
+  $('importNote').textContent='Paste your PGN and select your side first.'
+  notify('Choose your side',$('importNote').textContent,'info','import')
+  $('myColor').focus()
+  return
+ }
+ const username=batch[0].names[Number(side==='b')].toLowerCase()
+ const target=$('destination').value
+ const collection=target?Number(target.split(':')[1]):null
+ const titleInput=batch.length===1?$('gameTitle').value:''
+ let added=0,linked=0,duplicates=0,failed=[]
+ const button=$('savePGN'),label=button.textContent
+ notify('Saving online games…','Checking the moves before saving.','pending','import')
+ const locked=['destination','gameTitle','savePGN','load','pgn','myColor','gameSource','savedPgn','patterns']
+ $('userMenu').inert=$('userGames').inert=true
+ for(const key of locked)$(key).disabled=true
+ try{
+  for(const [i,item] of batch.entries()){
+   const mine=batch.length===1?side:item.names[0].toLowerCase()===username?'w':'b'
+   button.textContent='Saving '+(i+1)+' of '+batch.length+'…'
+   $('importNote').textContent='Checking game '+(i+1)+' of '+batch.length+'…'
+   try{
+    const result=await api('savePGN',{pgn:item.pgn,side:mine,collection,title:titleInput})
+    if(typeof result.added!=='boolean')throw Error('Save was not confirmed. Check Online games.')
+    if(result.linked)linked++
+    if(result.added)added++
+    else duplicates++
+   }catch(e){failed.push('Game '+(i+1)+' · '+e.message)}
+  }
+  const summary=[added+' saved',duplicates+' already saved',failed.length+' failed',...(target?[linked+' added to collection']:[])].join(' · ')
+  const title=failed.length?(added||duplicates?'Some games could not be saved':'Could not save PGN'):
+    added?(added===1?'Game saved successfully':added+' games saved successfully'):linked?'Added to collection':'Already saved'
+  const detail=failed.length?(batch.length>1?summary+'. ':'')+failed[0]:
+    (duplicates?duplicates+' already saved. No duplicates added. ':'')+'Find your games under '+(target?$('destination').selectedOptions[0].textContent:'Online games')+'.'
+  $('importNote').textContent=[summary,...failed].join(' · ')
+  notify(title,detail,failed.length?'error':added||linked?'success':'info','import')
+  if(added||duplicates){
+   if(username)localStorage.setItem('tempo.onlineUser',username)
+   $('gameSource').value=target||'online'
+   if(!failed.length)$('gameTitle').value=''
+   await changeSource()
+   if(!failed.length)$('paste').hidden=true
+   const match=saved.findIndex(g=>g.pgn===batch[0].pgn)
+   if(match>=0)$('saved').value=String(match)
+  }
+ }catch(e){notify('Import interrupted',e.message,'error','importError')}
+ finally{
+  $('userMenu').inert=$('userGames').inert=false
+  button.textContent=label
+  for(const key of locked)$(key).disabled=false
+  $('savedPgn').disabled=!saved.length
+  $('load').disabled=batch.length>1
+  updateRange()
+ }
+}
+async function changeSource(){
+ $('roadmap').hidden=true
+ const version=++historyVersion,source=$('gameSource').value
+ pause();pauseLine();stop();request++;resetCoach()
+ guided.reset()
+ $('report').hidden=$('review').hidden=true
+ historyOptions([])
+ localStorage.setItem(sourceKey,source)
+ $('gameSearch').value=''
+ try{
+  const data=await api('history',{source,details:true})
+  if(version!==historyVersion)return
+  setSources(data,source)
+  historyOptions(data.games)
+  if(trainingPage&&saved.length)return reviewRecent()
+  if(trainingPage){$('status').textContent='No games in this source. Select another source or import games under User.';return}
+  $('status').textContent=userPage||saved.length?'':source==='online'?'Paste a PGN to save your first online game.':'No saved games in this source.'
+ }catch(e){if(version===historyVersion){$('status').textContent=e.message;notify('Could not refresh saved games',e.message,'error','history')}}
+}
+$('gameSource').onchange=changeSource
+const initialSource=trainingPage&&new URLSearchParams(location.search).get('source')|| (['#game','#game-review'].includes(location.hash)?'offline':localStorage.getItem(sourceKey)||(trainingPage?'online':'all'))
+readPaste()
+
+async function startup(){
+ const token=run
+ try{
+  const data=await api('history',{source:initialSource,details:true})
+  if(!Array.isArray(data.games))throw Error('Restart Tempo to enable saved games.')
+  if(token!==run)return
+  setSources(data,initialSource)
+  historyOptions(data.games)
+  if(trainingPage){
+   if(saved.length)return reviewRecent()
+   $('status').textContent='Choose a source with saved games or import games under User.'
+   return
+  }
+  if(userPage){
+   $('status').textContent=''
+   return
+  }
+  if(location.hash==='#game-review')return scan('',0,false,true)
+  if(location.hash==='#game'||(data.active&&saved.length&&initialSource==='all'))return scan('')
+  if(saved.length)return scan(saved[0].pgn)
+  $('status').textContent='Play a game or paste a PGN to begin.'
+ }catch(e){$('status').textContent=e.message}
+}
+function put(parent,tag,text,style){
+ const el=document.createElement(tag)
+ el.textContent=text
+ if(style)el.className=style
+ parent.append(el)
+ return el
+}
+function openExample(i,ply=0){
+ $('report').open=false
+ const match=saved[i]?.pgn===seriesGames[i].pgn?i:saved.findIndex(g=>g.pgn===seriesGames[i].pgn)
+ if(match!==-1)$('saved').value=String(match)
+ scan(seriesGames[i].pgn,ply,true)
+}
+function exampleLink(parent,m,label){
+ const b=put(parent,'button',label||'Game '+(m.game+1)+' · '+(Math.floor(m.i/2)+1)+(m.i%2?'… ':'. ')+m.played+' → '+m.best)
+ b.onclick=()=>openExample(m.game,m.i)
+}
+function renderReport(data){
+ const out=$('reportBody'),n=seriesGames.length,o=data.overall
+ out.replaceChildren()
+ $('report').hidden=false;$('report').open=true
+ $('reportTitle').textContent='Your review · '+$('gameSource').selectedOptions[0].textContent+' · '+n+(n===1?' game':' games')+' · '+o.moves+' decisions · '+percent(o.accuracy)+' average accuracy'
+ $('coachPanel').open=false
+ const phases=put(out,'div','','phaseGrid')
+ const rates=[]
+ for(const [name,m] of Object.entries(data.phases)){
+  const card=put(phases,'div','','phaseCard')
+  put(card,'h3',name)
+  if(!m.moves){put(card,'p','No moves to assess');continue}
+  put(card,'strong',percent(m.accuracy))
+  put(card,'p',m.errors+' errors in '+m.moves+' moves · '+Math.round(100*m.errors/m.moves)+'%')
+  const more=put(card,'details','')
+  put(more,'summary','Breakdown')
+  put(more,'small',m.inaccuracies+' inaccuracies · '+m.mistakes+' mistakes · '+m.blunders+' blunders · '+m.mates+' mate errors')
+  put(more,'p',m.used+' moves with tactics · '+m.missed+' missed opportunities')
+  rates.push({name,...m})
+ }
+ rates.sort((a,b)=>b.errors/b.moves-a.errors/a.moves)
+ if(rates.length>1&&rates[0].errors/rates[0].moves>rates[1].errors/rates[1].moves){
+  const weak=rates[0]
+  put(out,'p','Most frequent errors · '+weak.name+' ('+Math.round(100*weak.errors/weak.moves)+'% of moves)')
+ }
+ if(data.roadmap){
+  const plan=data.roadmap
+  put(out,'h3','Training priorities · latest '+plan.window)
+  put(out,'p',plan.modules.slice(0,3).map(m=>m.title+' ('+m.games+' games)').join(' · ')||'No recurring focus right now.')
+  for(const h of plan.repeated){
+   const row=put(out,'div','','row')
+   put(row,'strong',h.opening+' · '+h.side+' missed '+h.best)
+   for(const m of h.examples)exampleLink(row,m,'Game '+(m.game+1)+' · '+m.played)
+  }
+  if(!trainingPage)put(out,'a','Open training roadmap →').href='/roadmap?source='+encodeURIComponent($('gameSource').value)
+ }
+ put(out,'h3','Repeated across games')
+ if(!data.patterns.length)put(out,'p',n<2?'Play a second game to compare patterns.':'No error theme appeared in two different games.')
+ const extra=put(out,'details','')
+ extra.hidden=data.patterns.length<=2
+ put(extra,'summary','More patterns')
+ for(const p of data.patterns){
+  const item=put(data.patterns.indexOf(p)<2?out:extra,'div','','trendRow')
+  const txt=put(item,'div','')
+  put(txt,'strong',p.theme+' · '+p.count+' times in '+p.games+' games')
+  put(txt,'p',p.tip)
+  exampleLink(item,p.example)
+ }
+ out.append(extra)
+ const tactics=put(out,'details','')
+ put(tactics,'summary','Tactical patterns')
+ const t=put(tactics,'div','','phaseGrid')
+ for(const [key,title] of [['playedMotifs','You played'],['missed','You missed'],['allowed','Opponent could play']]){
+  const card=put(t,'div','','phaseCard')
+  put(card,'strong',title)
+  const tags=Object.entries(data.tactics[key])
+  put(card,'p',tags.length?tags.map(([tag,count])=>tag+' × '+count).join(' · '):'None detected')
+ }
+ put(tactics,'small','Stockfish grades moves. Tempo tags forks, king pins, promotions, mate and short material gains. A pattern can appear even if the move was bad. Missed and allowed motifs are estimates from the best lines after errors. They can overlap.')
+ const openings=put(out,'details','')
+ put(openings,'summary','Games and openings ('+n+')')
+ data.games.forEach((m,i)=>{
+  const e=seriesGames[i],row=put(openings,'div','','trendRow'),txt=put(row,'div','')
+  put(txt,'strong',gameLabel(e,i))
+  put(txt,'p',percent(m.accuracy)+' · '+m.errors+' errors in '+m.moves+' decisions · '+m.used+' tactical moves')
+  put(txt,'small',Object.entries(m.phases).map(([phase,x])=>phase+' '+percent(x.accuracy)).join(' · '))
+  put(row,'button','Open game').onclick=()=>openExample(i)
+ })
+ const events=put(out,'details','')
+ put(events,'summary','Review mistakes and tactics ('+data.events.length+')')
+ for(const m of data.events){
+  const row=put(events,'div','','trendRow')
+  const labels=[m.phase,m.grade]
+  if(m.playedMotifs.length)labels.push('Played '+m.playedMotifs.join(', '))
+  if(m.missed.length)labels.push('Missed '+m.missed.join(', '))
+  if(m.allowed.length)labels.push('Allowed '+m.allowed.join(', '))
+  put(row,'span',labels.join(' · '))
+  exampleLink(row,m)
+ }
+}
+let reviewId,coachVersion=0,modelVersion=0,drillVersion=0,drills=[]
+const coachMessage=text=>$('coachStatus').textContent=text
+function resetCoach(){
+ coachVersion++;drillVersion++
+ $('coachTips').replaceChildren()
+ $('coachSummary').textContent=''
+ $('coachSummary').hidden=true
+ $('coachDrill').hidden=true
+ $('prepareCoach').disabled=false
+ coachMessage('')
+}
+async function coachProviderChanged(){
+ const provider=$('coachProvider').value,model=$('coachModel'),version=++modelVersion
+ model.hidden=$('coachRefresh').hidden=$('coachFocus').hidden=$('coachTokensLabel').hidden=!provider
+ $('coachPrivacy').textContent=provider?
+  'Generate sends your question, opening counts, review statistics and up to 15 example positions with short lines to '+provider+'. Names and full PGNs stay local. AI suggestions may be inaccurate.':
+  'Local practice uses Stockfish and built-in tips. Choose an AI provider for personalized explanations and a custom focus.'
+ $('prepareCoach').textContent=provider?'Generate with '+provider:'Prepare local practice'
+ coachMessage('')
+ if(!provider)return
+ model.replaceChildren(new Option('Fetching models…',''))
+ try{
+  let data=await api('study',{task:'models',provider})
+  while(data.pending&&modelVersion===version){
+   await wait(450)
+   data=await api('study',{task:'models',provider,token:data.pending})
+  }
+  if(version!==modelVersion)return
+  model.replaceChildren(new Option('Choose a chat model',''),...data.models.map(m=>new Option(m,m)))
+  const saved=localStorage.getItem('tempo.model.'+provider)
+  if(data.models.includes(saved))model.value=saved
+  if(!data.models.length)coachMessage('No models available. Refresh or choose local practice.')
+ }catch(e){
+  if(version!==modelVersion)return
+  model.replaceChildren(new Option('No models loaded',''))
+  coachMessage(e.message)
+ }
+}
+$('coachProvider').onchange=$('coachRefresh').onclick=coachProviderChanged
+$('coachModel').onchange=()=>localStorage.setItem('tempo.model.'+$('coachProvider').value,$('coachModel').value)
+$('coachMaxTokens').onchange=()=>{
+ const n=Math.max(100,Math.min(65536,Math.floor(Number($('coachMaxTokens').value)||10000)))
+ $('coachMaxTokens').value=n
+ localStorage.setItem('tempo.maxTokens',String(n))
+}
+if(localStorage.getItem('tempo.maxTokens'))$('coachMaxTokens').value=localStorage.getItem('tempo.maxTokens')
+$('coachMode').onchange=()=>$('drillCountLabel').hidden=$('coachMode').value==='tips'
+function initCoach(key,providers){
+ reviewId=key
+ resetCoach()
+ if($('coachProvider').options.length===1){
+  for(const name of providers)$('coachProvider').add(new Option(name,name))
+  const saved=localStorage.getItem('tempo.provider')
+  if(providers.includes(saved))$('coachProvider').value=saved
+  coachProviderChanged()
+ }
+}
+$('prepareCoach').onclick=async()=>{
+ const provider=$('coachProvider').value,model=$('coachModel').value,mode=$('coachMode').value
+ if(provider&&!model)return coachMessage('Select a chat model or choose local practice.')
+ resetCoach()
+ const version=coachVersion
+ $('prepareCoach').disabled=true
+ coachMessage(provider?'Preparing advice with '+provider+'…':'Selecting positions…')
+ try{
+  let data=await api('reviewCoach',{id:reviewId,mode,provider,model,maxTokens:Math.max(100,Math.min(65536,Math.floor(Number($('coachMaxTokens').value)||10000))),count:Number($('drillCount').value),focus:provider?$('coachFocus').value:''})
+  while(data.pending&&version===coachVersion){
+   if(data.partial){
+    coachMessage('Streaming from '+provider+'… '+data.partial.length+' chars')
+    $('coachSummary').textContent=data.partial.slice(0,400)+(data.partial.length>400?'…':'')
+    $('coachSummary').hidden=false
+   }
+   await wait(450)
+   data=await api('reviewCoach',{id:reviewId,token:data.pending})
+  }
+  $('coachSummary').textContent=''
+  $('coachSummary').hidden=true
+  if(version!==coachVersion)return
+  const summary=[]
+  if(mode!=='puzzles')summary.push(data.tips.length+(data.tips.length===1?' tip':' tips'))
+  if(mode!=='tips')summary.push(data.puzzles.length+(data.puzzles.length===1?' puzzle':' puzzles'))
+  if(provider&&!data.generated&&data.available)summary.push('No usable AI selection. Local results shown.')
+  if(!data.available)summary.push('No missed moves found for puzzles in this review.')
+  coachMessage(summary.join(' · '))
+  notify('Practice ready',summary.join(' · '),'success','coach')
+  if(data.summary){
+   $('coachSummary').textContent=data.summary
+   $('coachSummary').hidden=false
+  }
+  for(const tip of data.tips){
+   const card=put($('coachTips'),'div','','phaseCard')
+   put(card,'small',tip.ai?provider+' · AI tip':'Local tip')
+   put(card,'strong',tip.id?tip.phase+' · '+(tip.pattern||tip.theme):'Practice plan')
+   if(tip.recurrence)put(card,'small',tip.recurrence.count+' times across '+tip.recurrence.games+' games')
+   put(card,'p',tip.text)
+   if(tip.habit)put(card,'small','Before moving: '+tip.habit)
+   if(tip.id)exampleLink(card,tip,'Game '+(tip.game+1)+' · Move '+(1+Math.floor(tip.i/2)))
+  }
+  drills=data.puzzles
+  if(drills.length)await openDrill(0)
+ }catch(e){if(version===coachVersion){coachMessage(e.message+' Local practice is available without AI.');notify('Could not prepare practice',e.message,'error','coach')}}
+ finally{if(version===coachVersion)$('prepareCoach').disabled=false}
+}
+async function openDrill(n){
+ const version=++drillVersion,item=drills[n],area=$('coachDrill'),review=reviewId
+ area.hidden=false
+ area.textContent='Preparing the position…'
+ try{
+  const puzzle=await api('reviewCoach',{id:review,position:[item.game,item.i]})
+  if(version!==drillVersion)return
+  manualTrainingBoard({area,puzzle,review,load:()=>openDrill(n),
+   active:()=>version===drillVersion&&!area.hidden,
+   diagnosis:{
+    motif:'Puzzle '+(n+1)+' / '+drills.length+' · Game '+(item.game+1)+' · Move '+(Math.floor(item.i/2)+1)+' · '+(item.focus||item.phase)+'.',
+    hint:item.text,feedback:'Your game move was '+puzzle.played+'. Stockfish preferred '+puzzle.steps[0].label+'.'
+   },
+   navigation(prev,next){
+    prev.textContent='← Previous'
+    prev.disabled=n===0
+    prev.onclick=()=>openDrill(n-1)
+    next.textContent='Next puzzle →'
+    next.disabled=n===drills.length-1
+    next.onclick=()=>openDrill(n+1)
+   }
+  })
+  put(area.lastElementChild,'button','Review move').onclick=()=>openExample(item.game,item.i)
+ }catch(e){if(version===drillVersion)area.textContent=e.message}
+}
+
+async function reviewRecent(){
+ const limit=updateRange()
+ if(limit===null)return
+ guided.reset()
+ focusReview()
+ pause();pauseLine();stop();request++
+ const token=run
+ resetCoach()
+ inSeries=true
+ $('roadmap').hidden=true
+ $('paste').hidden=$('review').hidden=$('report').hidden=true
+ $('stop').hidden=false
+ $('status').textContent='Checking the selected games with Stockfish…'
+ try{
+  let data=await api('patterns',{limit,training:trainingPage,source:$('gameSource').value,details:true,deep:$('depth').value==='deep'})
+  if(token!==run)return
+  seriesGames=data.entries
+  $('progress').max=data.total;$('progress').hidden=false
+  while(token===run){
+   $('progress').value=data.done
+   $('status').textContent='Game '+data.game+' of '+data.count+' · '+data.done+' / '+data.total+' moves reviewed'
+   if(data.report){
+    if(trainingPage)reviewId=data.id
+    else initCoach(data.id,data.providers)
+    renderReport(data.report)
+    if(trainingPage){
+     $('report').open=false
+     $('coachPanel').hidden=true
+     renderRoadmap(data.report,seriesGames,data.id)
+    }
+    notify('Review complete',$('reportTitle').textContent,'success','analysis')
+    $('status').textContent=''
+    break
+   }
+   data=await api('patterns',{id:data.id,done:data.done})
+  }
+ }catch(e){if(token===run){$('status').textContent=e.message;notify('Analysis stopped',e.message,'error','analysis')}}
+ finally{if(token===run)stop()}
+}
+$('openSaved').onclick=()=>scan(saved[Number($('saved').value)].pgn)
+$('savedPgn').onclick=()=>{
+ $('paste').hidden=false
+ const entry=saved[Number($('saved').value)]
+ $('pgn').value=entry.pgn
+ $('gameTitle').value=entry.title||''
+ readPaste()
+ if(entry.source==='online')$('myColor').value=entry.color==='Black'?'b':'w'
+ $('pgn').focus();$('pgn').select()
+}
+$('patterns').onclick=trainingPage?changeSource:reviewRecent
+const guided=createGameReview()
+startup()
+
+</script></html>

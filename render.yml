@@ -1,0 +1,22 @@
+# Set Blueprint Path to render.yml when creating the Blueprint.
+services:
+  - type: web
+    name: tempo-chess
+    runtime: python
+    plan: free
+    buildCommand: |
+      if [ -f engines/current ]; then
+        chmod +x engines/current
+      else
+        python install-stockfish.py
+      fi
+      echo quit | engines/current
+    startCommand: python -u web.py
+    healthCheckPath: /healthz
+    envVars:
+      # SQLite saves are temporary on Free and reset on spin-down or redeploy.
+      - key: TEMPO_DATA_DIR
+        value: /tmp
+      # One shared game and archive. Sign in as tempo with this password.
+      - key: TEMPO_PASSWORD
+        generateValue: true
